@@ -303,3 +303,113 @@ $$H = \begin{bmatrix} A & t \\ v^T & 1 \end{bmatrix} = \begin{bmatrix} a_{11} & 
 > The cross ratio is the ratio of two ratios:
 >
 > $$\text{Cr} = \frac{c - a}{c - b} \Big/ \frac{d - a}{d - b}$$
+
+## Rectification
+
+The image of a scene is homography of the scene, with 8 unknown degrees of freedom. **Rectification** is the process of finding a homography $H$ that maps the image back to the scene.
+
+The idea is to perform multiple rectifications, each one removing some of the unknowns or adding constraints.
+
+### Affine rectification
+
+The vanishing line $l^\prime_\infty$ is the image of the line at infinity $l_\infty = (0,0,1)^T$. If we apply a mapping $H_{AR}$ that sends $l^\prime_\infty$ back to $l_\infty$, obtaining an affine image.
+
+1. Take two pairs of lines that are images of parallel lines, $\{l_1, l_2\}$ and $\{l_3, l_4\}$.
+2. Find the vanishing points as the intersection of those lines: $v_1 = l_1 \times l_2$, $v_2 = l_3 \times l_4$.
+3. Vanishing line: $l^\prime_\infty = v_1 \times v_2 = (a, b, c)^T$.
+4. Build $H_{AR}$ such that the vanishing line is mapped to the line at infinity $H_{AR}^{-T}l^\prime_\infty = l_\infty$, that requires the last row of $H_{AR}$ to be $l^{\prime T}_\infty$ (the other are free):
+
+$$H_{AR} = \begin{bmatrix} * & * & * \\ * & * & * \\ & l^{\prime T}_\infty \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ a & b & c \end{bmatrix}$$
+
+After this step we are in a affine space where parallel lines are really parallel.
+
+#### Affine geometric version
+
+Choose 4 points $A, B, C, D$ on two pairs of lines that should be parallel; find the homography with $A \to A$, $B \to B$, $C \to C$, $D \to D'$, where $D'$ makes the lines parallel.
+
+To avoid noise the parallel lines shouldn't be too close or too parallel to each other.
+
+### Shape reconstruction
+
+In a affine image, the circular points $I, J$ are mapped to $I^\prime , J^\prime$. The circular points are invariant under similarity transformations, so if we find a mapping $H_{SR}$ that sends $I^\prime , J^\prime$ back to $I, J$, we can recover the shape of the scene.
+
+Instead of using the abstract points $I^\prime , J^\prime$, we can use the dual conic $C^{*\prime}_\infty = I^\prime J^\prime^T + J^\primeI^{\prime T}$ (the lines through $I^\prime $ or $J^\prime$), which carries the same information:
+
+$$C^*_\infty = H_{SR}\, C^{*\prime}_\infty\, H_{SR}^T \quad\Longleftrightarrow\quad C^{*\prime}_\infty = H_{SR}^{-1}\, C^*_\infty\, H_{SR}^{-T}, \qquad C^*_\infty = \text{diag}(1,1,0)$$
+
+Since $C^{*\prime}_\infty$ is symmetric, the equation can be solved with **SVD**:
+
+$$\text{SVD}(C^{*\prime}_\infty) = U \,\text{diag}(1,1,0) \, U^T \to H_{SR} = U^T$$
+
+With noise:
+
+$$C^{*\prime}_\infty = U \, \text{diag}(a,b,0) \, U^T \to H_{SR} = \begin{bmatrix} 1/\sqrt{a} & 0 & 0 \\ 0 & 1/\sqrt{b} & 0 \\ 0 & 0 & 1 \end{bmatrix} U^T$$
+
+It's possible to find $C^{*\prime}_\infty$ from the image using **geometric constraints**:
+
+#### a. Known angles between lines
+
+The angle between lines $l_1, l_2$ is the angle between their normals $[a_1, b_1]$ and $[a_2, b_2]$:
+
+$$\cos\theta = \frac{a_1a_2 + b_1b_2}{\sqrt{(a_1^2 + b_1^2)(a_2^2 + b_2^2)}} = \frac{l_1^T C^*_\infty l_2}{\sqrt{(l_1^T C^*_\infty l_1)(l_2^T C^*_\infty l_2)}}$$
+
+because $a_1a_2 + b_1b_2 = l_1^T\,\text{diag}(1,1,0)\,l_2$.
+
+From this equation we can see that:
+
+- A known angle gives a **non-linear** equation on $C^{*\prime}_\infty$.
+- Perpendicular lines ($\cos\theta = 0$) give a **linear** one: $l^{\prime T} C^{*\prime}_\infty\, m^\prime = 0$.
+
+The matrix $C^{*\prime}_\infty$ has 4 degrees of freedom, so we need:
+
+- 5 linear constraints (orthogonal pairs), as the singularity is a non-linear constraint
+- 2 linear constraints (orthogonal pairs) plus 2 from $l^\prime_\infty$ (which implies singularity)
+
+#### b. Known shapes: images of circles
+
+The images of coplanar circles are ellipses, all passing through $I^\prime $ and $J^\prime$.
+
+Two conics intersect in 4 points, so a third one is required to resolve the ambiguity: $\{I^\prime , J^\prime\} = C_1^\prime \cap C_2^\prime \cap C_3^\prime$.
+
+It is also possible to use circle that are not coplanar, but must be in a parallel plane to the one we want to rectify, as they share the same circular points.
+
+#### c. A circle and the vanishing line
+
+Given two pairs of parallel lines, we can find the vanishing line $l^\prime_\infty$.
+
+The circular points $I^\prime , J^\prime$ are the intersection of $l^\prime_\infty$ with any conic $C^\prime$ ($\{I^\prime , J^\prime\} = l^\prime_\infty \cap C^\prime$).
+
+#### d. Rigid planar motion
+
+A planar rigid displacement is a pure rotation around a centre $O$ with three degrees of freedom: $X_O, Y_O, \theta$.
+
+It is an isometry, and $I, J, O$ are invariant under the transformation that are are the eigenvectors of the homography $H$ ($He = \lambda e$).
+
+1. Estimate $H$ between the image before and after the displacement.
+2. Compute eigenvalues and eigenvectors that are proportional to $1, e^{i\theta}, e^{-i\theta}$.
+3. The real eigenvalue ($1$) gives $O'$. The two complex-conjugate ones give $I^\prime , J^\prime$, and their phase is the rotation angle $\theta$.
+4. $C^{*\prime}_\infty = I^\prime J^{\prime T} + J^\prime I^{\prime T}$, then SVD.
+
+#### e. Orthogonal lines
+
+If two lines are orthogonal in the scene, their images $l^\prime, m^\prime$ satisfy:
+
+$$l^{\prime T} C^{*\prime}_\infty m^\prime = l^{\prime T} \begin{bmatrix} GG^T & 0 \\ 0^T & 0 \end{bmatrix} m^\prime = 0$$
+
+As $GG^T$ is a $2\times2$ symmetric matrix, with 2 unknowns.
+
+$$l^{\prime T}_{1:2} GG^T m^\prime_{1:2} = 0$$
+
+$G$ can be found from its **Cholesky factorization** (or taking $G$ upper triangular). Then:
+
+$$H_{rect} = \begin{bmatrix} G & t \\ 0^T & 1 \end{bmatrix}^{-1}$$
+
+#### f. Geometric version
+
+Taking 2 pairs of orthogonal lines, $\{l_1, l_2\}$ and $\{m_1, m_2\}$, such as the intersection of the second pair is on the first pair. We can take four points $A, B, C, H$ such as: $A = l_1 \cap m_1$, $B = l_1 \cap m_2$, $C = l_1 \cap l_2$, $H = m_1 \cap m_2$.
+
+It's possible to find a homography $H$ that maps $A \to A$, $B \to B$, $C \to C^\prime$ such that the lines $l^\prime_1$ and $l^\prime_2$ are orthogonal.
+
+Than, move $H$ along $l_1$ to $H^\prime$ such that the lines $m^\prime_1$ and $m^\prime_2$ are orthogonal **without breaking the first pair**.
+
+The right position of $H^\prime$ is given by Euclid's theorem: triangle $ABH^\prime$ is orthogonal if $CH^\prime = \sqrt{AC\cdot CB}$.
