@@ -143,3 +143,63 @@ $$l_1 \times l_2 = \begin{bmatrix} b \\ -a \\ 0 \end{bmatrix}$$
 The dual of the intersection is the line through two points $x_1$ and $x_2$, which is the right null space of the matrix formed by stacking the two point vectors:
 
 $$l = \text{RNS}\begin{bmatrix} x_1^T \\ x_2^T \end{bmatrix} = x_1 \times x_2$$
+
+### Conic
+
+A conic is the intersection of a cone with a plane and can generate:
+
+- **ellipse**: plane cuts the cone at an angle smaller than the cone's slope
+- **parabola**: plane is parallel to the cone's slope
+- **hyperbola**: plane cuts both sides of the cone
+
+A point $x$ is on a conic $C$ if it satisfies the quadratic equation:
+
+$$x^T \, C \, x = \begin{bmatrix} x & y & w \end{bmatrix} \begin{bmatrix} a & b/2 & d/2 \\ b/2 & c & e/2 \\ d/2 & e/2 & f \end{bmatrix} \begin{bmatrix} x \\ y \\ w \end{bmatrix} = ax^2 + bxy + cy^2 + dxw + eyw + fw^2 =  0$$
+
+The matrix $C$ is called the **conic matrix**. It is symmetric. It has 6 independent entries, but only 5 degree of freedom (the ratios $a:b:c:d:e:f$) because it is homogeneous (multiplying by a non-zero factor doesn't change the conic).
+
+#### Line–conic intersection
+
+Substituting a line into a quadratic equation gives a degree-2 equation, so by the fundamental theorem of algebra there are always two solutions:
+
+- two real distinct points,
+- two real coincident points (tangent line),
+- two complex-conjugate points (no real intersection).
+
+In case of interaction with the line at infinity:
+
+- Parabola: two real coincident solutions
+- Ellipse: two complex conjugate solutions
+- Hyperbola: two real distinct solutions
+
+#### Circular points
+
+**Circular points** are two complex points at infinity that are in the intersection of each circumference:
+
+$$I = \begin{bmatrix} 1 \\ i \\ 0 \end{bmatrix}, \qquad J = \begin{bmatrix} 1 \\ -i \\ 0 \end{bmatrix}$$
+
+### Degenerate conics
+
+If $\text{rank}(C) < 3$ the conic is degenerate:
+
+- **rank 2**: $C = lm^T + ml^T$, so $x^TCx = 2(x^Tl)(m^Tx) = 0$: the points on $l$ or on $m$ (two lines).
+- **rank 1**: $C = ll^T$: the line $l$ counted twice.
+
+### Dual conics
+
+A **dual conic** is a set of lines satisfying
+
+$$l^T C^* l = 0$$
+
+with $C^*$ a $3\times3$ symmetric matrix.
+
+If $C^*$ is non-degenerate, the dual conic is the set of all the lines tangent to the conic $C = (C^*)^{-1}$
+
+In case the conic is degenerate, the dual conic is also degenerate:
+
+- **rank 2**: $C^* = pq^T + qp^T$: lines through $p$ or through $q$.
+- **rank 1**: $C^* = pp^T$: lines through $p$, counted twice.
+
+If the points $p$ and $q$ are the circular points $I$ and $J$, the dual conic is:
+
+$$C^*_\infty = IJ^T + JI^T = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 0 \end{bmatrix}$$
