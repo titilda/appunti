@@ -203,3 +203,103 @@ In case the conic is degenerate, the dual conic is also degenerate:
 If the points $p$ and $q$ are the circular points $I$ and $J$, the dual conic is:
 
 $$C^*_\infty = IJ^T + JI^T = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 0 \end{bmatrix}$$
+
+## Transformation
+
+A **projective mapping** (projectivity, homography) $h: \mathbb{P}^2 \to \mathbb{P}^2$ is an invertible map between two projective planes that *preserves collinearity*.
+
+$h$ is projective iff there is an invertible $3\times3$ matrix $H$ with $h(x) = Hx$. So projective maps are **linear in homogeneous coordinates**.
+
+The matrix $H$ has 8 degrees of freedom as it can be scaled by $\lambda \neq 0$ without changing the map.
+
+$$H = \begin{bmatrix} A_{11} & A_{12} & t_1 \\ A_{21} & A_{22} & t_2 \\ v_1 & v_2 & 1 \end{bmatrix}$$
+
+> Examples:
+>
+> - plane-to-image mapping induced by central projection;
+> - two images of the same planar scene;
+> - two images of any scene taken by a camera rotating about its centre;
+> - a shadow of a planar silhouette cast on the ground.
+
+The transformation of an element from a projective plane to the other is:
+
+- Point: $x \to Hx$
+- Line: $l \to H^{-T}l$
+- Conic: $C \to H^{-T} C H^{-1}$
+- Dual Conic: $C^* \to H C^* H^T$
+
+### Homography Estimation
+
+As $H$ has 8 degree of freedom, is possible to estimate it using at least four correspondences ($x_i = H x_i$):
+
+$$x_i^\prime \times Hx_i = \begin{bmatrix} 0^T & -w_i^\prime x_i^T & y_i^\prime x_i^T \\ w_i^\prime x_i^T & 0^T & -x_i^\prime x_i^T \\ -y_i^\prime x_i^T & x_i^\prime x_i^T & 0^T \end{bmatrix} \begin{bmatrix} h_1 \\ h_2 \\ h_3 \end{bmatrix} = 0$$
+
+where $h_j$ are the rows of $H$. The third row is a combination of the first two.
+
+$A_{2n\times 9}h = 0$ (n is the amount of points) has no exact solution, so it require minimizing the algebraic error:
+
+$$h = \argmin_{h} \|Ah\|_2, \quad \|h\|_2 = 1$$
+
+The solution is the eigenvector of $A^TA$ with the smallest eigenvalue. Using SVD, $A = UDV^T$, $h$ is the last column of $V$.
+
+### Vanishing Points and Vanishing Line
+
+The image of a set of parallel lines is a set of *concurrent* lines. The common point $x'_\infty$ is the image of the point at infinity of that direction and is called **Vanishing Point** ($V$).
+
+All the vanishing point are on the **Vanishing Line (Horizon)** $l^\prime_\infty$, which is the image of the line at infinity $l_\infty$. It can be found from two vanishing points, $l^\prime_\infty = V_1 \times V_2$, and every other vanishing point is a linear combination of $V_1, V_2$ (so lies on it).
+
+### Hierarchy of transformations
+
+It's possible to classify the projective transformations according to the invariants they preserve. The more invariants are preserved, the less degrees of freedom the transformation has.
+
+#### Isometry
+
+$$H_I = \begin{bmatrix} R_\perp & t \\ 0^T & 1 \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta & t_x \\ \sin\theta & \cos\theta & t_y \\ 0 & 0 & 1 \end{bmatrix}$$
+
+3 degrees of freedom:
+
+- translation $t$
+- rotation $\theta$.
+
+**Invariants**: lengths, distances, areas, shape, size, and relative positions.
+
+#### Similarity
+
+$$H_S = \begin{bmatrix} sR_\perp & t \\ 0^T & 1 \end{bmatrix} = \begin{bmatrix} s\cos\theta & -s\sin\theta & t_x \\ s\sin\theta & s\cos\theta & t_y \\ 0 & 0 & 1 \end{bmatrix}$$
+
+4 degrees of freedom:
+
+- translation $t$
+- rotation $\theta$
+- scale $s$.
+
+**Invariants**: ratios of lengths, angles, circular points $I, J$, shape but not size.
+
+#### Affinity
+
+$$H_A = \begin{bmatrix} A & t \\ 0^T & 1 \end{bmatrix} = \begin{bmatrix} a_{11} & a_{12} & t_x \\ a_{21} & a_{22} & t_y \\ 0 & 0 & 1 \end{bmatrix}$$
+
+6 degrees of freedom:
+
+- translation $t$
+- linear transformation $A$ any $2\times 2$ rank-2 matrix (rotation, scale, shear).
+
+**Invariants**: parallelism, ratio of lengths of parallel segments, ratio of areas, the line at infinity $l_\infty = (0,0,1)^T$.
+
+Angles are no longer preserved.
+
+#### Projectivity
+
+$$H = \begin{bmatrix} A & t \\ v^T & 1 \end{bmatrix} = \begin{bmatrix} a_{11} & a_{12} & t_x \\ a_{21} & a_{22} & t_y \\ v_1 & v_2 & 1 \end{bmatrix}$$
+
+8 degrees of freedom:
+
+- translation $t$
+- linear transformation $A$ any $2\times 2$ rank-2 matrix (rotation, scale, shear)
+- vector $v$ (breaks parallelism)
+
+**Invariants**: collinearity, incidence, order of contact (crossing, tangency, inflections), cross ratio.
+
+> The cross ratio is the ratio of two ratios:
+>
+> $$\text{Cr} = \frac{c - a}{c - b} \Big/ \frac{d - a}{d - b}$$
