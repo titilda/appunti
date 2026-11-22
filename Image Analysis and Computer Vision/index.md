@@ -65,3 +65,81 @@ This model is called **pin-hole camera** and represent the lens as a single poin
 With this all the rays from $P = (X, Y, Z)$ pass through O and hit the image plane at a single point $p = (x, y)$ at position:
 
 $$x = f\,\frac{X}{Z}, \qquad y = f\,\frac{Y}{Z}$$
+
+## 2D Geometry
+
+Mapping a 3D scene onto a 2D image plane is a non-linear process.
+
+It's possible to describe the 2D geometry of the scene and of the image using **homogeneous coordinates**.
+
+### Point
+
+A point in homogeneous coordinates is a vector in $x: \mathbb{R}^3 \setminus \{(0,0,0)^T\}$ with 3 coordinates $(x, y, w)$. The Cartesian coordinates are recovered by dividing by $w$:
+
+$$x = \begin{bmatrix} x \\ y \\ w \end{bmatrix} = w \begin{bmatrix} X \\ Y \\ 1 \end{bmatrix}, \qquad X = \frac{x}{w},\quad Y = \frac{y}{w}$$
+
+This representation has 3 coordinates for 2 degrees of freedom: the independent quantities are the two ratios $x : y : w$.
+
+#### Points at infinity
+
+A **Point at infinity** is a point with $w = 0$. It has no Cartesian counterpart, but it is perfectly well defined in homogeneous coordinates. It represents the **direction** $[x, y]$ in the Euclidean plane.
+
+### Line
+
+A Euclidean line $aX + bY + c = 0$ is represented in homogeneous coordinates as a vector $l: \mathbb{R}^3 \setminus \{(0,0,0)^T\}$ with 3 coordinates $(a, b, c)$.
+
+The Cartesian equation becomes, with $X = x/w$, $Y = y/w$ and multiplying by $w$:
+
+$$a x + b y + c w = \begin{bmatrix} a & b & c \end{bmatrix}  \begin{bmatrix} x \\ y \\ w \end{bmatrix} = l^T \, x = 0$$
+
+where:
+
+- $(a, b)$ is the **normal** to the line (the direction is $[b, -a]$)
+- $c$ is the distance from the origin along the normal
+- Multiply by a factor $\lambda$ doesn't change the line
+
+The line is represented by 3 parameters but has 2 degree of freedom, the ratios $a : b : c$.
+
+#### Point–line duality
+
+The line and the points are **dual** to each other, meaning that the same equation describes both of them. The duality is summarized in the following table:
+
+| Statement | Dual |
+| --- | --- |
+| point | line |
+| is on | goes through |
+| collinear | concurrent |
+
+#### Incidence relation
+
+When a point $x$ is on the line $l$ (or the line $l$ goes though the point $x$) the following relation is satisfied:
+
+$$l^Tx (= x^Tl) = 0$$
+
+A point $x$ is **colinear** with two points $x_1$ and $x_2$ if it is on the line through them and is the solution of the linear system:
+
+$$x = \alpha x_1 + \beta x_2$$
+
+Dually, a line $l$ is **concurrent** with two lines $l_1$ and $l_2$ if it goes through their intersection and is the solution of the linear system:
+
+$$l = \alpha l_1 + \beta l_2$$
+
+#### Line at infinity
+
+The line at infinity is the set of all points at infinity.
+
+It is represented by the vector $l_\infty = (0, 0, \lambda)^T$.
+
+#### Intersection
+
+The intersection of two lines $l_1$ and $l_2$ is a point $x$ that satisfies both equations $l_1^Tx = 0$ and $l_2^Tx = 0$. This means that $x$ is orthogonal to both vectors, and can be computed as the **right null space** of the matrix formed by stacking the two line vectors:
+
+$$x = \text{RNS}\begin{bmatrix} l_1^T \\ l_2^T \end{bmatrix} = l_1 \times l_2$$
+
+Two parallel lines have the same normal $(a, b)$, so $l_1 = (a, b, c_1)$ and $l_2 = (a, b, c_2)$. Their intersection is the point at infinity along the direction $[b, -a]$:
+
+$$l_1 \times l_2 = \begin{bmatrix} b \\ -a \\ 0 \end{bmatrix}$$
+
+The dual of the intersection is the line through two points $x_1$ and $x_2$, which is the right null space of the matrix formed by stacking the two point vectors:
+
+$$l = \text{RNS}\begin{bmatrix} x_1^T \\ x_2^T \end{bmatrix} = x_1 \times x_2$$
