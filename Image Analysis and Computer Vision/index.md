@@ -90,7 +90,7 @@ A Euclidean line $aX + bY + c = 0$ is represented in homogeneous coordinates as 
 
 The Cartesian equation becomes, with $X = x/w$, $Y = y/w$ and multiplying by $w$:
 
-$$a x + b y + c w = \begin{bmatrix} a & b & c \end{bmatrix}  \begin{bmatrix} x \\ y \\ w \end{bmatrix} = l^T \, x = 0$$
+$$a x + b y + c w = \begin{bmatrix} a & b & c \end{bmatrix} \begin{bmatrix} x \\ y \\ w \end{bmatrix} = l^T \, x = 0$$
 
 where:
 
@@ -154,7 +154,7 @@ A conic is the intersection of a cone with a plane and can generate:
 
 A point $x$ is on a conic $C$ if it satisfies the quadratic equation:
 
-$$x^T \, C \, x = \begin{bmatrix} x & y & w \end{bmatrix} \begin{bmatrix} a & b/2 & d/2 \\ b/2 & c & e/2 \\ d/2 & e/2 & f \end{bmatrix} \begin{bmatrix} x \\ y \\ w \end{bmatrix} = ax^2 + bxy + cy^2 + dxw + eyw + fw^2 =  0$$
+$$x^T \, C \, x = \begin{bmatrix} x & y & w \end{bmatrix} \begin{bmatrix} a & b/2 & d/2 \\ b/2 & c & e/2 \\ d/2 & e/2 & f \end{bmatrix} \begin{bmatrix} x \\ y \\ w \end{bmatrix} = ax^2 + bxy + cy^2 + dxw + eyw + fw^2 = 0$$
 
 The matrix $C$ is called the **conic matrix**. It is symmetric. It has 6 independent entries, but only 5 degree of freedom (the ratios $a:b:c:d:e:f$) because it is homogeneous (multiplying by a non-zero factor doesn't change the conic).
 
@@ -333,7 +333,7 @@ To avoid noise the parallel lines shouldn't be too close or too parallel to each
 
 In a affine image, the circular points $I, J$ are mapped to $I^\prime , J^\prime$. The circular points are invariant under similarity transformations, so if we find a mapping $H_{SR}$ that sends $I^\prime , J^\prime$ back to $I, J$, we can recover the shape of the scene.
 
-Instead of using the abstract points $I^\prime , J^\prime$, we can use the dual conic $C^{*\prime}_\infty = I^\prime J^\prime^T + J^\primeI^{\prime T}$ (the lines through $I^\prime $ or $J^\prime$), which carries the same information:
+Instead of using the abstract points $I^\prime , J^\prime$, we can use the dual conic $C^{*\prime}_\infty = I^\prime J^{\prime T} + J^\prime I^{\prime T}$ (the lines through $I^\prime $ or $J^\prime$), which carries the same information:
 
 $$C^*_\infty = H_{SR}\, C^{*\prime}_\infty\, H_{SR}^T \quad\Longleftrightarrow\quad C^{*\prime}_\infty = H_{SR}^{-1}\, C^*_\infty\, H_{SR}^{-T}, \qquad C^*_\infty = \text{diag}(1,1,0)$$
 
@@ -413,3 +413,103 @@ It's possible to find a homography $H$ that maps $A \to A$, $B \to B$, $C \to C^
 Than, move $H$ along $l_1$ to $H^\prime$ such that the lines $m^\prime_1$ and $m^\prime_2$ are orthogonal **without breaking the first pair**.
 
 The right position of $H^\prime$ is given by Euclid's theorem: triangle $ABH^\prime$ is orthogonal if $CH^\prime = \sqrt{AC\cdot CB}$.
+
+## 3D Geometry
+
+### 3D points
+
+A point $(X, Y, Z)$ is represented by any non-zero multiple of a 4-vector ($\mathbb{P}^3 = \mathbb{R}^4 \setminus \{(0,0,0,0)^T\}$):
+
+$$X = \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix}, \qquad X = \frac{x}{w},\; Y = \frac{y}{w},\; Z = \frac{z}{w}$$
+
+$w = 0$ gives the **points at infinity** $(x, y, z, 0)^T$.
+
+### Planes
+
+A plane $ax + by + cz + d = 0$ is the vector $\pi = (a, b, c, d)^T$.
+
+- $[a, b, c]$ is the normal direction
+- $\frac{-d}{\sqrt{a^2 + b^2 + c^2}}$ is the distance from the origin.
+- It has 3 degrees of freedom, the ratios $a : b : c : d$.
+
+In a 3D space, the plane is the dual of the point.
+
+The incidence relation between a point and a plane is:
+
+$$\pi^T X = X^T \pi = 0$$
+
+#### Plane at infinity
+
+The plane at infinity is the set of all points at infinity. It is represented by the vector:
+
+$$\pi_\infty = \lambda \begin{bmatrix} 0 \\ 0 \\ 0 \\ 1 \end{bmatrix}$$
+
+Each plane $\pi$ has it's own line at infinity $l_\infty(\pi)$, which is the intersection of $\pi$ with $\pi_\infty$, and its own circular points $I(\pi), J(\pi)$, which are the intersection of $\pi$ with the absolute conic $\Omega_\infty$.
+
+#### Parallel planes
+
+The set of all planes parallel to a given plane $\pi$ is obtained by adding a multiple of the plane at infinity:
+
+$$\pi' = \pi + \lambda\pi_\infty = (a, b, c, d + \lambda)^T$$
+
+Changing $d$ translates the plane along its normal.
+
+#### Intersection and joining
+
+The intersection of three, non parallel, planes $\pi_1, \pi_2, \pi_3$ is a point $X$ that satisfies the three equations $\pi_i^TX = 0$:
+
+$$X = \text{RNS} \begin{bmatrix} \pi_1^T \\ \pi_2^T \\ \pi_3^T \end{bmatrix}$$
+
+The dual of the intersection is the plane through three points $X_1, X_2, X_3$, which is the right null space of the matrix formed by stacking the three point vectors:
+
+$$\pi = \text{RNS} \begin{bmatrix} X_1^T \\ X_2^T \\ X_3^T \end{bmatrix}$$
+
+The plane is the set of all points $X$ that are linear combinations of the three points (the **span** of the three points):
+
+$$X = \text{span}\{X_1, X_2, X_3\} =  \alpha X_1 + \beta X_2 + \gamma X_3 = \begin{bmatrix} X_1 & X_2 & X_3 \end{bmatrix} \begin{bmatrix} \alpha \\ \beta \\ \gamma \end{bmatrix} = M x$$
+
+### 3D lines
+
+In 3D space, lines are defined:
+
+- Intersection of two planes: $L = \pi_1 \cap \pi_2 = \text{RNS} \begin{bmatrix} \pi_1^T \\ \pi_2^T \end{bmatrix}$.
+- Span of two points: $L^* = \text{RNS} \begin{bmatrix} X_1^T \\ X_2^T \end{bmatrix}$.
+
+### Quadrics
+
+A quadric is the 3D analogue of a conic. A point $X$ is on a quadric $Q$ if it satisfies the quadratic equation:
+
+$$X^T Q X = 0$$
+
+where:
+
+- $Q$ is a $4\times4$ symmetric matrix, called the **quadric matrix** with 9 degrees of freedom.
+
+It can generate the following surfaces:
+
+- **Projectively equivalent to a sphere**: sphere, ellipsoid, hyperboloid of two sheets, paraboloid.
+- **Ruled quadrics**: hyperboloid of one sheet.
+- **Degenerate**:
+  - rank 1: repeated plane.
+  - rank 2: two planes.
+  - rank 3: cone.
+
+#### Plane–quadric intersection
+
+The intersection of a plane $X$ (in span formulation $X = Mx$) with a quadric $Q$ is a conic $C$:
+
+$$X^T Q X = x^T M^T Q M x = x^T C x = 0$$
+
+##### The absolute conic
+
+The intersection of a quadric with the plane at infinity $\pi_\infty$ (where $w = 0$) is a conic $\Omega_\infty$ (the **absolute conic**) without center or radius and is the same for all the spheres:
+
+$$x^2 + y^2 + z^2 = \begin{bmatrix} x & y & z \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1  \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{bmatrix} x & y & z \end{bmatrix} \Omega_\infty \begin{bmatrix} x \\ y \\ z \end{bmatrix} = 0$$
+
+### 3D cross ratio
+
+The cross ratio can be defined on different dimensional elements as each time it's possible to reduce the dimension by cutting with a hyperplane:
+
+- **1D**: 4 collinear points, perform cross ratio.
+- **2D**: 4 coplanar concurrent lines, cut with a line to get 4 collinear points.
+- **3D**: 4 coaxial planes (on same line), cut with a plane to get 4 concurrent lines.
