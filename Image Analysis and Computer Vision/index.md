@@ -513,3 +513,68 @@ The cross ratio can be defined on different dimensional elements as each time it
 - **1D**: 4 collinear points, perform cross ratio.
 - **2D**: 4 coplanar concurrent lines, cut with a line to get 4 collinear points.
 - **3D**: 4 coaxial planes (on same line), cut with a plane to get 4 concurrent lines.
+
+## 3D transformation
+
+A 3D transformation is a **projective mapping** $h: \mathbb{P}^3 \to \mathbb{P}'^3$ is an invertible map that preserves collinearity.
+
+It's representable as $X^\prime = HX$ with $H$ an invertible $4\times4$ matrix with 15 degrees of freedom (can be scaled by $\lambda \neq 0$).
+
+An homography $H$ transforms 3D elements as follows:
+
+- Point: $X \to HX$
+- Plane: $\pi \to H^{-T}\pi$
+- Quadric: $Q \to H^{-T}QH^{-1}$
+- Dual Quadric: $Q^* \to HQ^*H^T$
+
+### Hierarchy of 3D transformations
+
+In all cases $H = \begin{bmatrix} A & t \\ v ^T & v \end{bmatrix}$ with different constraints.
+
+#### 3D Isometry
+
+Is equivalent to a rigid displacement in 3D space.
+
+$$H_I = \begin{bmatrix} R_\perp & t \\ 0 ^T & 1 \end{bmatrix}, \qquad R_\perp^{-1} = R_\perp^T$$
+
+It has 6 degrees of freedom:
+
+- 3 for translation (t)
+- 3 for rotation (Euler angles)
+
+**Invariants**: lengths, distances, areas, volume, shape, and size.
+
+#### 3D Similarity
+
+$$H_S = \begin{bmatrix} sR_\perp & t \\ 0 ^T & 1 \end{bmatrix}$$
+
+It has 7 degrees of freedom:
+
+- 3 for translation (t)
+- 3 for rotation (Euler angles)
+- 1 for scale (s)
+
+**Invariants**: ratios of lengths, angles, shape (not size), the absolute conic $\Omega_\infty$, and the absolute dual quadric $Q^*_\infty$.
+
+#### 3D Affinity
+
+$$H_A = \begin{bmatrix} A & t \\ 0 ^T & 1 \end{bmatrix}$$
+
+It has 11 degrees of freedom:
+
+- 3 for translation (t)
+- 9 for linear transformation (A) any $3\times 3$ rank-3 matrix (rotation, scale, shear).
+
+**Invariants**: parallelism (of planes), ratio of parallel lengths, ratio of areas, the plane at infinity $\pi_\infty$.
+
+#### 3D Projectivity
+
+$$H = \begin{bmatrix} A & t \\ v ^T & 1 \end{bmatrix}$$
+
+It has 15 degrees of freedom:
+
+- 3 for translation (t)
+- 9 for linear transformation (A) any $3\times 3$ rank-3 matrix (rotation, scale, shear)
+- 3 for vector v (breaks parallelism)
+
+**Invariants**: collinearity, incidence, order of contact (crossing, tangency, inflections), the 1D, 2D and 3D cross ratios.
