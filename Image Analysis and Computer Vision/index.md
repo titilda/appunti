@@ -420,7 +420,7 @@ The right position of $H^\prime$ is given by Euclid's theorem: triangle $ABH^\pr
 
 A point $(X, Y, Z)$ is represented by any non-zero multiple of a 4-vector ($\mathbb{P}^3 = \mathbb{R}^4 \setminus \{(0,0,0,0)^T\}$):
 
-$$X = \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix}, \qquad X = \frac{x}{w},\; Y = \frac{y}{w},\; Z = \frac{z}{w}$$
+$$X = \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix}, \qquad X = \frac{x}{w}, Y = \frac{y}{w}, Z = \frac{z}{w}$$
 
 $w = 0$ gives the **points at infinity** $(x, y, z, 0)^T$.
 
@@ -466,7 +466,7 @@ $$\pi = \text{RNS} \begin{bmatrix} X_1^T \\ X_2^T \\ X_3^T \end{bmatrix}$$
 
 The plane is the set of all points $X$ that are linear combinations of the three points (the **span** of the three points):
 
-$$X = \text{span}\{X_1, X_2, X_3\} =  \alpha X_1 + \beta X_2 + \gamma X_3 = \begin{bmatrix} X_1 & X_2 & X_3 \end{bmatrix} \begin{bmatrix} \alpha \\ \beta \\ \gamma \end{bmatrix} = M x$$
+$$X = \text{span}\{X_1, X_2, X_3\} = \alpha X_1 + \beta X_2 + \gamma X_3 = \begin{bmatrix} X_1 & X_2 & X_3 \end{bmatrix} \begin{bmatrix} \alpha \\ \beta \\ \gamma \end{bmatrix} = M x$$
 
 ### 3D lines
 
@@ -504,7 +504,7 @@ $$X^T Q X = x^T M^T Q M x = x^T C x = 0$$
 
 The intersection of a quadric with the plane at infinity $\pi_\infty$ (where $w = 0$) is a conic $\Omega_\infty$ (the **absolute conic**) without center or radius and is the same for all the spheres:
 
-$$x^2 + y^2 + z^2 = \begin{bmatrix} x & y & z \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1  \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{bmatrix} x & y & z \end{bmatrix} \Omega_\infty \begin{bmatrix} x \\ y \\ z \end{bmatrix} = 0$$
+$$x^2 + y^2 + z^2 = \begin{bmatrix} x & y & z \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{bmatrix} x & y & z \end{bmatrix} \Omega_\infty \begin{bmatrix} x \\ y \\ z \end{bmatrix} = 0$$
 
 ### 3D cross ratio
 
@@ -578,3 +578,49 @@ It has 15 degrees of freedom:
 - 3 for vector v (breaks parallelism)
 
 **Invariants**: collinearity, incidence, order of contact (crossing, tangency, inflections), the 1D, 2D and 3D cross ratios.
+
+## Camera Calibration
+
+A camera perform a mapping from scene points (3D) to image points (2D):
+
+$$u = P X = \begin{bmatrix} M & m \end{bmatrix} \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix}$$
+
+where:
+
+- $u$ is the image point in homogeneous coordinates $(u, v, w)^T$,
+- $X$ is the 3D point in homogeneous coordinates $(x, y, z, w)^T$,
+- $P$ is a $3\times 4$ matrix called **camera projection matrix**:
+  - $M$ is a $3\times 3$ matrix
+  - $m$ is a $3\times 1$ vector
+
+This mapping is irreversible as the point $u$ loses the depth of the point $X$. From $u$ we can only recover the **viewing ray** such that $u = PX$ for all points $X$ on the ray.
+
+- through the camera centre $O$, $X^\prime = O + \lambda X$;
+- with direction $d = M^{-1} u$.
+
+All the parallel lines in the scene with direction $d$ meet at the point at infinity $(d, 0)^T$, whose image is the **vanishing point** $V = P(d, 0)^T = Md$.
+
+The ray of the vanishing point is parallel to $d$: $M^{-1} V = M^{-1} M d = d$.
+
+### Intrinsic parameters
+
+The intrinsic parameters are characterized by the **calibration matrix* $K$ and describe the internal geometry of the camera:
+
+- **Principal point**: Image coordinates are measured from a reference point $o = (0, 0)$ different from the camera centre $O$, introducing an offset $c = (u_0, v_0)$
+- **Focal length**: Image coordinates are in pixels with a size $k \times l$ (cm/pixel) that might have a ratio different from 1 (natural cameras have square pixels). This requires a scaling of the focal length $f$ by $k$ and $l$ ($f_x = f/k$, $f_y = f/l$).
+- **Skew factor**: The axes of the image plane might not be orthogonal, introducing a skew factor $s$ (usually 0).
+
+$$u = \begin{bmatrix} f_x & 0 & U_0 \\ 0 & f_y & V_0 \\ 0 & 0 & 1 \end{bmatrix}\begin{bmatrix} X \\ Y \\ Z \end{bmatrix} = K \begin{bmatrix} I & 0 \end{bmatrix} X_{cam}$$
+
+### Extrinsic parameters
+
+The extrinsic parameters are characterized by the pose of the camera:
+
+- **Rotation**: The camera frame is rotated with respect to the world frame, described by the matrix $R$.
+- **Translation**: The camera frame is translated with respect to the world frame, described by the vector $t$.
+
+$$X_{cam} = \begin{bmatrix} R & t \\ 0 ^T & 1 \end{bmatrix} X_w$$
+
+From which we can write the camera projection matrix as:
+
+$$P = K \begin{bmatrix} R & t \end{bmatrix}$$
