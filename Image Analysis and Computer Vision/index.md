@@ -624,3 +624,78 @@ $$X_{cam} = \begin{bmatrix} R & t \\ 0 ^T & 1 \end{bmatrix} X_w$$
 From which we can write the camera projection matrix as:
 
 $$P = K \begin{bmatrix} R & t \end{bmatrix}$$
+
+### Angle between two viewing rays
+
+The angle between two rays $d_1$ and $d_2$ (where $d = (K R)^{-1} u = R^{-1}K^{-1} u$):
+
+$$\cos \theta = \frac{d_1^T d_2}{\sqrt{(d_1^T d_1) (d_2^T d_2)}} = \frac{u_1^T \omega u_2}{\sqrt{(u_1^T \omega u_1)(u_2^T \omega u_2)}}, \qquad \omega = (K K^T)^{-1} = K^{-T}K^{-1}$$
+
+It only depends on the intrinsic parameters $K$ and not on the extrinsic ones $R, t$.
+
+By taking the vanishing points $v_i = KR d_i$ of two directions $d_1, d_2$, we can write the angle between them as:
+
+$$\cos \theta = \frac{v_1^T \omega v_2}{\sqrt{(v_1^T \omega v_1)(v_2^T \omega v_2)}}$$
+
+- If the direction are orthogonal, $\cos \theta = 0$ and we have a **linear** constraint on $\omega$: $v_1^T \omega v_2 = 0$.
+
+$\omega$ is the **image of the absolute conic** (IAC), a symmetric $3\times 3$ matrix, obtained from the absolute conic $\Omega_\infty$ by the homography $H = KR$:
+
+$$\Omega' = H^{-T}\Omega_\infty H^{-1} = (\underbrace{KR}_{M})^{-T}(\underbrace{KR}_{M})^{-1} = K^{-T}RR^{T}K^{-1} = K^{-T}K^{-1} = (K K^T)^{-1} = \omega$$
+
+It's possible to find $K$ from $\omega$ using **Cholesky factorization** ($P = [M | m]$).
+
+### Plane to Image Homography
+
+Taking a plane $\pi$ in the scene (with axis $r_{\pi1}, r_{\pi2}$ and origin $o_\pi$) and the camera projection matrix $P$, the mapping from the plane to the image is a homography:
+
+$$u = \underbrace{K\begin{bmatrix} r_{\pi1} & r_{\pi2} & o_\pi \end{bmatrix}}_{H} x_\pi$$
+
+Special cases:
+
+- **Plane at infinity**: $H = KR$ ($v_d = KRd$, $d = (KR)^{-1} v_d $).
+- **Plane parallel to the image plane**: $H = K\begin{bmatrix} R_2 & o_{xy} \\ 0 ^T & 1 \end{bmatrix}$
+
+The vectors $K^{-1}h_1$ and $K^{-1}h_2$ are orthogonal and of equal norm:
+
+$$\begin{cases} h_1^T \omega h_2 = 0 \\ h_1^T \omega h_1 - h_2^T \omega h_2 = 0 \end{cases}$$
+
+The homography $H$ can be estimated using the **Zhang method**, which uses three or more images of a known planar shape (e.g. a checkerboard) to find the camera calibration matrix $K$.
+
+### Calibration methods
+
+**known plane $\pi$ and camera centre $O$**:
+
+- Estimate $H$ (plane to image) from the known points.
+- $M_o^{-1} = \begin{bmatrix} 1 & 0 & -x_o \\ 0 & 1 & -y_o \\ 0 & 0 & -z_o \end{bmatrix}$ is the matrix that transforms point $x$ on the plane to a ray $d = M_o^{-1} x$ through the camera centre $O$.
+- $M^{-1} = M_o^{-1} H^{-1}$ is the matrix that transforms point $u$ in the image to a ray $d = M^{-1} u$.
+- QR-decompose $M^{-1} = R^{-1}K^{-1}$ to get $K$ and $R$.
+
+**Rectified planar face and orthogonal vanishing points**:
+
+- $\omega = \begin{bmatrix} a^2 & 0 & -u_o a^2 \\ * & 1 & -v_o \\ * & * & f_y^2 + a^2 u_o^2 + v_o^2 \end{bmatrix}$ has 4 unknowns ($a, f_y, u_o, v_o$), with skew null.
+- For the Zhang constraints: $h_1^T \omega h_2 = 0 \,$ and $\, h_1^T \omega h_1 - h_2^T \omega h_2 = 0$.
+- For the orthogonal vanishing points $v_1, v_2$: $v_i^T \omega v = 0$ and $l_\infty^\prime = v_1 \times v_2 = \omega v$.
+- $K$ can be found from $\omega$ using Cholesky factorization.
+
+### Localization
+
+**Localization** is the process of finding the pose of a known object in the scene, given its image and the camera calibration.
+
+#### Planar shape
+
+Given the image $u$ of a known planar shape with known coordinates $x_\pi$ in the plane frame, it is possible to:
+
+- Estimate the homography $H$ from the plane to the image by DLT from the known points.
+
+Localize a known planar shape from a calibrated image: find the pose $R, o $ of the plane relative to the camera.
+
+1. Estimate $H$ (plane to image) by DLT from the known points.
+2. $\begin{bmatrix} r_1 & r_2 & o_\pi\end{bmatrix} = K^{-1}H$ (up to scale, fixed by $\|r_1\| = \|r_2\| = 1$), and $r_3 = r_1\times r_2$.
+
+#### Non-planar points
+
+Given the images $u_i$ of $n$ points with known 3D coordinates $ X_i$ in the world frame ($P X_i = u_i$), it is possible to find the pose $R, t$:
+
+- if the camera is calibrated, $[R t] X_i = K^{-1} u_i$ (PnP problem)
+- if the camera is uncalibrated, $P X_i = u_i$ (DLT problem)
