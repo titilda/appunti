@@ -50,6 +50,8 @@ $$f = \frac{1}{(n-1)(\dfrac{1}{\rho_1} + \dfrac{1}{\rho_2})}$$
 
 The focal distance depends only on the lens, not on the incoming direction. This means that all the rays from any directions converge at the same distance $f$ from the lens creating the **focal plane**. The focal plane is perpendicular to the optical axis and is located at $Z = -f$.
 
+![Rays parallel to each other converge on the focal plane: parallel to the axis in $F$, oblique in $F'$](assets/thin-lens.drawio.svg)
+
 ### Pin-hole camera model
 
 A point $P$ at finite distance $Z$ emits rays that are not parallel. They converge at a distance $r$ behind the lens given by the Fresnel Law:
@@ -65,6 +67,8 @@ This model is called **pin-hole camera** and represent the lens as a single poin
 With this all the rays from $P = (X, Y, Z)$ pass through O and hit the image plane at a single point $p = (x, y)$ at position:
 
 $$x = f\,\frac{X}{Z}, \qquad y = f\,\frac{Y}{Z}$$
+
+![Pin-hole model: similar triangles give the projection of $P$ on the image plane](assets/pinhole.drawio.svg)
 
 ## 2D Geometry
 
@@ -83,6 +87,8 @@ This representation has 3 coordinates for 2 degrees of freedom: the independent 
 #### Points at infinity
 
 A **Point at infinity** is a point with $w = 0$. It has no Cartesian counterpart, but it is perfectly well defined in homogeneous coordinates. It represents the **direction** $[x, y]$ in the Euclidean plane.
+
+![Each ray through the origin is a projective point; it meets the plane $w = 1$ in its Cartesian point, while rays with $w = 0$ never meet it](assets/homogeneous-coordinates.drawio.svg)
 
 ### Line
 
@@ -248,9 +254,13 @@ The image of a set of parallel lines is a set of *concurrent* lines. The common 
 
 All the vanishing point are on the **Vanishing Line (Horizon)** $l^\prime_\infty$, which is the image of the line at infinity $l_\infty$. It can be found from two vanishing points, $l^\prime_\infty = V_1 \times V_2$, and every other vanishing point is a linear combination of $V_1, V_2$ (so lies on it).
 
+![Vanishing points of the two directions of a rectangle and the vanishing line through them](assets/vanishing-points.drawio.svg)
+
 ### Hierarchy of transformations
 
 It's possible to classify the projective transformations according to the invariants they preserve. The more invariants are preserved, the less degrees of freedom the transformation has.
+
+![Effect of each class of transformation on a square (dashed) and what it preserves](assets/transformation-hierarchy.drawio.svg)
 
 #### Isometry
 
@@ -309,6 +319,8 @@ $$H = \begin{bmatrix} A & t \\ v^T & 1 \end{bmatrix} = \begin{bmatrix} a_{11} & 
 The image of a scene is homography of the scene, with 8 unknown degrees of freedom. **Rectification** is the process of finding a homography $H$ that maps the image back to the scene.
 
 The idea is to perform multiple rectifications, each one removing some of the unknowns or adding constraints.
+
+![Stratified rectification: first the vanishing line, then the circular points](assets/rectification.drawio.svg)
 
 ### Affine rectification
 
@@ -514,6 +526,8 @@ The cross ratio can be defined on different dimensional elements as each time it
 - **2D**: 4 coplanar concurrent lines, cut with a line to get 4 collinear points.
 - **3D**: 4 coaxial planes (on same line), cut with a plane to get 4 concurrent lines.
 
+![4 concurrent lines cut by any line give 4 points with the same cross ratio](assets/cross-ratio.drawio.svg)
+
 ## 3D transformation
 
 A 3D transformation is a **projective mapping** $h: \mathbb{P}^3 \to \mathbb{P}'^3$ is an invertible map that preserves collinearity.
@@ -624,6 +638,8 @@ $$X_{cam} = \begin{bmatrix} R & t \\ 0 ^T & 1 \end{bmatrix} X_w$$
 From which we can write the camera projection matrix as:
 
 $$P = K \begin{bmatrix} R & t \end{bmatrix}$$
+
+![Extrinsic parameters place the camera in the world, intrinsic parameters map the viewing ray to pixels](assets/camera-model.drawio.svg)
 
 ### Angle between two viewing rays
 
