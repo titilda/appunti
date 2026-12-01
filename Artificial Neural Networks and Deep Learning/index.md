@@ -227,3 +227,50 @@ $$L(w) = \prod_{n=1}^{N} g(x_n|w)^{t_n}\,(1 - g(x_n|w))^{1-t_n}$$
 $$\arg\max_w l(w) = \arg\min_w [-\sum_{n=1}^{N} t_n \log g(x_n|w) + (1-t_n)\log(1 - g(x_n|w))]$$
 
 This is the **binary cross-entropy**.
+
+### Model Evaluation
+
+A model can be:
+
+- **overfitting**: it fits the training data well but fails to generalize to unseen data
+- **underfitting**: it does not fit the training data well and also fails to generalize to unseen data
+
+The training error is not a good estimate of the generalization error as the model was learned from those data making it optimistic.
+
+It's better to evaluate the model on an **independent test set** drawn from the same distribution as the original data.
+
+The **training dataset** is the set of all available data, which is split into:
+
+- **training data**: used to train the model (fitting + selection). This can also be divided into:
+  - **training set**: used to learn the model parameters
+  - **validation set**: used to perform model selection
+- **test set**: used for the final model assessment
+
+The training process is divided into two main loops:
+
+- **Inner loop** (parameters): fit the weights on the training set
+- **Outer loop** (design): evaluate the current architecture on the validation set and adjust it (**hyperparameter tuning**)
+
+The **hyperparameters** are the parameters that are not learned from the data but are set before training. They include: learning rate $\eta$, momentum $\alpha$, regularization strength $\gamma$, numebr of layers $L$, number of hidden neurons $J^{(l)}$ per layer, etc.
+
+At the end of those loops, the test is used once for the final assessment.
+
+### Cross-validation
+
+**Cross-validation** is a technique to estimate the generalization error of a model by splitting the training data into multiple folds and using each fold as a validation set while training on the remaining folds.
+
+There are three main variants:
+
+- **Hold-out:** split the data into a training set and a validation set once
+- **Leave-One-Out (LOOCV):** for each sample, train on all other samples and validate on the left-out sample
+- **K-fold:** split the data into $K$ folds, train on $K-1$ folds and validate on the remaining fold, repeat for each fold
+
+The generalization error is estimated as the average error across all folds:
+
+$$\hat{e}_k = \frac{1}{|N_k|}\sum_{n_k \in N_k} E(x_{n_k} \mid w), \qquad \hat{E} = \frac{1}{K}\sum_{k=1}^{K} \hat{e}_k$$
+
+Once the generalization error is estimated is it possible to:
+
+- retrain the model on all the data
+- keep the $K$ models and combine them (average / majority voting)
+- average the weights (works empirically)
