@@ -274,3 +274,41 @@ Once the generalization error is estimated is it possible to:
 - retrain the model on all the data
 - keep the $K$ models and combine them (average / majority voting)
 - average the weights (works empirically)
+
+### Preventing Overfitting
+
+All models are prone to overfitting. There are three main techniques to prevent overfitting:
+
+#### Early stopping
+
+With SGD the training error decreases (on average) as iterations $k$ grow, but at some point the network starts losing generalization.
+
+By training on the train set and monitoring the validation error, it is possible to stop training when the validation error stops decreasing for $n$ epochs. This is called **early stopping**.
+
+#### Weight decay
+
+**Weight decay** is a regularization technique that penalizes large weights by adding a regularization term to the error function.
+
+This is done by adding a Gaussian prior on the weights and performing **maximum a posteriori (MAP)** estimation instead of maximum likelihood estimation (MLE).
+
+$$w_{MLE} = \arg\max_w P(D \mid w) \qquad\longrightarrow\qquad w_{MAP} = \arg\max_w P(w \mid D) = \arg\max_w P(D \mid w)\, P(w), \quad P(w) \sim \mathcal{N}(0, \sigma_w^2)$$
+
+$$\hat{w} = \arg\max_w \prod_{n=1}^{N} \frac{1}{\sqrt{2\pi}\sigma} e^{-\frac{(t_n - g(x_n|w))^2}{2\sigma^2}} \prod_{q=1}^{Q} \frac{1}{\sqrt{2\pi}\sigma_w} e^{-\frac{w_q^2}{2\sigma_w^2}} \\ = \arg\min_w \underbrace{\sum_{n=1}^{N}(t_n - g(x_n|w))^2}_{\text{fitting}} + \gamma\underbrace{\sum_{q=1}^{Q} w_q^2}_{\text{regularization}}$$
+
+The error functions becomes:
+
+$$E_{\text{reg}} = E + \gamma \sum_q w_q^2$$
+
+where $\gamma$ is a hyperparameter that controls the strength of the regularization.
+
+#### Dropout
+
+**Dropout** is a regularization technique that randomly switches off a fraction of the neurons during training, forcing the network to learn redundant representations and preventing co-adaptation.
+
+Using a Bernulli distribution, each hidden unit is set to zero with probability $p_j^{(l)}$. The mask changes at every iteration, so a different sub-network is trained each time.
+
+$$m_j^{(l)} \sim \mathrm{Be}(p_j^{(l)}), \qquad h^{(l)}(W^{(l)} h^{(l-1)} \odot m^{(l)})$$
+
+At test time, the masks are removed and the outputs are averaged through **weight scaling**: with e.g. $p = 0.3$ about 30% of connections are missing on average during training, so the weights must be scaled to compensate.
+
+This is similar to training an ensemble of weaker classifiers on different mini-batches, and at test time their responses are implicitly averaged.
