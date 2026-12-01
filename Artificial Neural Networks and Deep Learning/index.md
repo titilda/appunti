@@ -146,17 +146,25 @@ $$w^{k+1} = w^k - \eta \left.\frac{\partial E(w)}{\partial w}\right|_{w^k}$$
 
 On non-linear models, the error function is non-convex and may have multiple local minima. Gradient descent is guaranteed to converge only to a local minimum, which depends on the starting point.
 
-To help avoid local minima, the **momentum** term can be added to the update rule:
-
-$$w^{k+1} = w^k - \eta \left.\frac{\partial E}{\partial w}\right|_{w^k} - \alpha \left.\frac{\partial E}{\partial w}\right|_{w^{k-1}}$$
-
-It can also be repeated from multiple random restarts, keeping the best result.
-
 It is possible to compute the gradient in different ways, depending on how many samples are used to estimate it:
 
 - **Batch** ($\frac{1}{N}\sum_{n=1}^{N} \frac{\partial E(x_n, w)}{\partial w}$): Use all training samples to compute the gradient. It has low variance and is highly parallel, but may be slow and not fit in memory.
 - **Mini-batch** ($\frac{1}{M}\sum_{n \in \text{batch}} \frac{\partial E(x_n, w)}{\partial w}$, $M < N$): Use a small subset of training samples to compute the gradient.
 - **Stochastic** ($\frac{\partial E(x_n, w)}{\partial w}$): Use a single training sample to compute the gradient. It is unbiased but has high variance.
+
+The process can also be repeated from multiple random restarts, keeping the best result.
+
+#### Momentum
+
+To help avoid local minima, the **momentum** term can be added to the update rule:
+
+$$w^{k+1} = w^k - \eta \left.\frac{\partial E}{\partial w}\right|_{w^k} - \alpha \left.\frac{\partial E}{\partial w}\right|_{w^{k-1}}$$
+
+#### Nesterov accelerated gradient
+
+Make a jump as in momentum, then correct with the gradient computed at the jumped position:
+
+$$w^{k+\frac{1}{2}} = w^k - \alpha \left.\frac{\partial E}{\partial w}\right|_{w^{k-1}} \qquad w^{k+1} = w^k - \eta \left.\frac{\partial E}{\partial w}\right|_{w^{k+\frac{1}{2}}}$$
 
 ### Backpropagation
 
@@ -312,3 +320,72 @@ $$m_j^{(l)} \sim \mathrm{Be}(p_j^{(l)}), \qquad h^{(l)}(W^{(l)} h^{(l-1)} \odot 
 At test time, the masks are removed and the outputs are averaged through **weight scaling**: with e.g. $p = 0.3$ about 30% of connections are missing on average during training, so the weights must be scaled to compensate.
 
 This is similar to training an ensemble of weaker classifiers on different mini-batches, and at test time their responses are implicitly averaged.
+
+### Vanishing gradient problem
+
+The vanishing gradient problem occurs when the gradient of the loss function becomes very small as it is propagated backward through the layers of a deep neural network.
+
+Sigmoid and tanh activation functions saturate for large inputs, causing their gradients to be close to zero most of the time. Since backpropagation multiplies gradients layer after layer, the gradient can vanish in the early layers.
+
+Some better functions are:
+
+- **ReLU**: $g(a) = \max(0, a)$ with derivative $g'(a) = \mathbb{1}_{a > 0}$
+- **Leaky ReLU**: $g(a) = \begin{cases} a & a > 0 \\ 0.01 a & a \le 0 \end{cases}$ with derivative $g'(a) = \begin{cases} 1 & a > 0 \\ 0.01 & a \le 0 \end{cases}$
+- **ELU**: $g(a) = \begin{cases} a & a > 0 \\ \alpha(e^{a} - 1) & a \le 0 \end{cases}$ with derivative $g'(a) = \begin{cases} 1 & a > 0 \\ \alpha e^{a} & a \le 0 \end{cases}$
+- **ReLU6**: $g(a) = \min(\max(0, a), 6)$ with derivative $g'(a) = \begin{cases} 1 & 0 < a < 6 \\ 0 & \text{otherwise} \end{cases}$
+
+These allow for faster convergence, sparse activation, and efficient gradient propagation, but may have issues like dying neurons, non differentiable points, or unbounded output.
+
+### Weight initialization
+
+The result of gradient descent depends on the initial weights.
+
+A bad initialization can be:
+
+- **Zeros:** all gradients would be zero, no learning happens
+- **Big numbers:** bad idea; if unlucky, convergence can take very long
+- $w \sim \mathcal{N}(0, \sigma^2 = 0.01)$: fine for small networks, problematic for deeper ones due to vanishing gradients
+
+#### Xavier initialization
+
+The **Xavier initialization** is a method to initialize the weights of a neural network to keep the variance of the outputs of each layer equal to the variance of its inputs.
+
+Taking a linear neuron $h_j = \sum_{i=1}^{I} w_{ji} x_i$ with $I$ inputs, the variance of each term is:
+
+$$\mathrm{Var}(w_{ji}x_i) = E[x_i]^2\,\mathrm{Var}(w_{ji}) + E[w_{ji}]^2\,\mathrm{Var}(x_i) + \mathrm{Var}(w_{ji})\,\mathrm{Var}(x_i)$$
+
+With zero-mean inputs and weights this reduces to $\mathrm{Var}(w_{ji})\mathrm{Var}(x_i)$. If all $w_i$ and $x_i$ are i.i.d.:
+
+$$\mathrm{Var}(h_j) = I \cdot \mathrm{Var}(w_i)\,\mathrm{Var}(x_i)$$
+
+The output variance is the input variance scaled by $I \cdot \mathrm{Var}(w_i)$. Only the weights are under our control, so we want this factor to be 1:
+
+$$w \sim \mathcal{N}(0, \tfrac{1}{n_{in}})$$
+
+(Glorot & Bengio) Taking into account the backpropagation, we also want $n_{out}\mathrm{Var}(w) = 1$, so a compromise is:
+
+$$w \sim \mathcal{N}(0, \tfrac{2}{n_{in} + n_{out}})$$
+
+(He) That for ReLU, which switches off about half of the units, we have:
+
+$$w \sim \mathcal{N}(0, \tfrac{2}{n_{in}})$$
+
+### Batch normalization
+
+**Batch normalization** is a technique to *standardize* the inputs of each layer to improve training speed and stability. The inputs are whitened:
+
+- zero mean, subtracting the mean
+- unit variance, dividing by the standard deviation
+
+It is placed **after** the fully connected (or convolutional) layer and **before** the non-linearity.
+
+Given a mini-batch $\mathcal{B} = \{x_1, \dots, x_m\}$ of size $m$, the mean and variance are computed as:
+
+$$\mu_\mathcal{B} = \frac{1}{m}\sum_{i=1}^{m} x_i \qquad \sigma^2_\mathcal{B} = \frac{1}{m}\sum_{i=1}^{m}(x_i - \mu_\mathcal{B})^2$$
+
+Each input is normalized and then scaled and shifted by learned parameters $\gamma$ and $\beta$:
+
+$$\hat{x}_i = \frac{x_i - \mu_\mathcal{B}}{\sqrt{\sigma^2_\mathcal{B} + \epsilon}} \qquad y_i = \gamma\,\hat{x}_i + \beta$$
+
+- During **training:** mean and standard deviation are computed on each mini-batch.
+- During **test time:** global mean and standard deviation are used, estimated with running averages over training
