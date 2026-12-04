@@ -469,3 +469,94 @@ $$\tilde{h}_t = \tanh(W[r_t * h_{t-1}, x_t]) \qquad h_t = (1 - z_t) * h_{t-1} + 
 ### Bidirectional Architectures
 
 In a **bidirectional** architecture, the network processes the input sequence in both directions: left-to-right and right-to-left. This allows the model to capture dependencies that might be missed by unidirectional models.
+
+## Autoencoders
+
+**Autoencoders** are a type of neural network that learns to **encode** the input data into a *compressed* representation and then **decode** it back to reconstruct the original input.
+
+$$x \in \mathbb{R}^I \xrightarrow{\ enc\ } h \in \mathbb{R}^J \xrightarrow{\ dec\ } g \in \mathbb{R}^I, \qquad J \ll I$$
+
+The goal is to minimize the reconstruction error between the input $x$ and the output $g$, while keeping a sparse representation:
+
+$$E = \underbrace{\| g_i(x_i | w) - x_i \|^2}_{\text{reconstruction error}} + \underbrace{\lambda \sum_j |h_j(\sum_i w_{ji}^{(1)} x_i)|}_{\text{sparsity term}}$$
+
+This can be used for:
+
+- non-linear encoding/decoding for data compression
+- non-linear dimensionality reduction (a sort of non-linear PCA)
+- feature extraction/selection (e.g. in pretrained models)
+- denoising and anomaly detection
+- data generation (Variational AutoEncoders, VAE)
+
+### Word embedding
+
+A simple representation of words is a **one-hot vector**: a vector of size $\|V\|$ (the vocabulary size) with all zeros except for a single 1 at the index corresponding to the word.
+
+All the words are **orthogonal** and the representation is **sparse**. This is not a good representation for words, as it does not capture any notion of similarity between them.
+
+Using **word embedding**, it's possible to represent all the vocabulary words in a **continuous vector space** of much lower dimension $m$, where similar words are close to each other.
+
+$$w \in V \rightarrow \mathbb{R}^m$$
+
+This is done thanks to:
+
+- **compression** (dimensionality reduction)
+- **smoothing** (discrete to continuous)
+- **densification** (sparse to dense)
+
+### Language models
+
+A **language model** is a probability distribution over sequences of words. Given a sequence of $k$ words $s_k = w_1, \dots, w_k$, the probability of the sequence is:
+
+$$P(s_k) = \prod_{i=1}^{k} P(w_i | w_1, \dots, w_{i-1})$$
+
+The **n-gram** model is a simple language model that assumes the probability of a word depends only on the previous $n-1$ words. It is estimated from counts and smoothed to avoid zero probabilities:
+
+$$\hat{P}(s_k) = \prod_{i=1}^{k} P(w_i | w_{i-n+1}, \dots, w_{i-1}), \qquad \hat{P}(w_i | w_{i-n+1..i-1}) = \frac{\#(w_{i-n+1}, \dots, w_{i-1}, w_i)}{\#(w_{i-n+1}, \dots, w_{i-1})}$$
+
+### Neural Net Language Model
+
+**Neural Net Language Model (NNLM)** is a neural network that learns to predict the next word in a sequence given the previous words. The objective is to maximize the likelihood of the training data, which is equivalent to minimizing the negative log-likelihood:
+
+$$E = -\log \hat{P}(w_t | w_{t-n+1} \dots w_{t-1})$$
+
+The architecture consists of:
+
+- **Input layer** ($(n-1) \cdot \|V\|$): $n-1$ previous words represented as one-hot vectors
+- **Projection layer** ($(n-1) \cdot m$): a linear layer that maps the one-hot vectors to a lower-dimensional embedding space thanks to a weight matrix $C \in \mathbb{R}^{\|V\| \times m}$ (Equivalent to multiply the one-hot vector by $C$ to select the corresponding row)
+- **Hidden layer** ($h$): a non-linear layer that captures complex relationships between the embeddings
+- **Output layer** ($\|V\|$): a softmax layer that outputs a probability distribution over the vocabulary for the next word
+
+The output of the network is a probability distribution over the vocabulary, computed using the softmax function:
+
+$$\hat{P}(w_i = w_t | \text{context}) = \frac{e^{y_{w_i}}}{\sum_{i'} e^{y_{w_{i'}}}}, \qquad y = b + U\tanh(d + Hx)$$
+
+where:
+
+- $x$ is the concatenation of the context word vectors
+- $H$ is the projection-to-hidden matrix
+- $U$ is the hidden-to-output matrix
+- $b$ and $d$ are biases
+
+The complexity of the stochastic gradient descent (SGD) training is $O(n \cdot m + n \cdot m \cdot h + h \cdot \|V\|)$
+
+### word2vec
+
+**word2vec** is an evolution of NNLM that uses a simpler and shallower architecture to learn word embeddings more efficiently:
+
+- Removes the hidden layer
+- Uses a shared projection layer for all words
+- Uses a context window that includes both past and future words
+
+This reduces the complexity to $O(n \cdot m + m \cdot \log\|V\|)$.
+
+This model have two variants:
+
+- **Skip-gram:** predicts the surrounding words given a central word
+- **Continuous Bag-of-Words (CBOW):** predicts the central word given the surrounding words
+
+#### Regularities in the embedding space
+
+The learned embeddings capture semantic and syntactic relationships between words. Words that are semantically similar are close in the embedding space, and certain relationships can be represented as vector arithmetic:
+
+$$w_{king} - w_{man} + w_{woman} \cong w_{queen} \qquad w_{paris} - w_{france} + w_{italy} \cong w_{rome}$$
