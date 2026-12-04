@@ -275,7 +275,7 @@ There are three main variants:
 
 The generalization error is estimated as the average error across all folds:
 
-$$\hat{e}_k = \frac{1}{|N_k|}\sum_{n_k \in N_k} E(x_{n_k} \mid w), \qquad \hat{E} = \frac{1}{K}\sum_{k=1}^{K} \hat{e}_k$$
+$$\hat{e}_k = \frac{1}{|N_k|}\sum_{n_k \in N_k} E(x_{n_k} | w), \qquad \hat{E} = \frac{1}{K}\sum_{k=1}^{K} \hat{e}_k$$
 
 Once the generalization error is estimated is it possible to:
 
@@ -299,7 +299,7 @@ By training on the train set and monitoring the validation error, it is possible
 
 This is done by adding a Gaussian prior on the weights and performing **maximum a posteriori (MAP)** estimation instead of maximum likelihood estimation (MLE).
 
-$$w_{MLE} = \arg\max_w P(D \mid w) \qquad\longrightarrow\qquad w_{MAP} = \arg\max_w P(w \mid D) = \arg\max_w P(D \mid w)\, P(w), \quad P(w) \sim \mathcal{N}(0, \sigma_w^2)$$
+$$w_{MLE} = \arg\max_w P(D | w) \qquad\longrightarrow\qquad w_{MAP} = \arg\max_w P(w | D) = \arg\max_w P(D | w)\, P(w), \quad P(w) \sim \mathcal{N}(0, \sigma_w^2)$$
 
 $$\hat{w} = \arg\max_w \prod_{n=1}^{N} \frac{1}{\sqrt{2\pi}\sigma} e^{-\frac{(t_n - g(x_n|w))^2}{2\sigma^2}} \prod_{q=1}^{Q} \frac{1}{\sqrt{2\pi}\sigma_w} e^{-\frac{w_q^2}{2\sigma_w^2}} \\ = \arg\min_w \underbrace{\sum_{n=1}^{N}(t_n - g(x_n|w))^2}_{\text{fitting}} + \gamma\underbrace{\sum_{q=1}^{Q} w_q^2}_{\text{regularization}}$$
 
@@ -389,3 +389,83 @@ $$\hat{x}_i = \frac{x_i - \mu_\mathcal{B}}{\sqrt{\sigma^2_\mathcal{B} + \epsilon
 
 - During **training:** mean and standard deviation are computed on each mini-batch.
 - During **test time:** global mean and standard deviation are used, estimated with running averages over training
+
+## Neural Networks for sequences
+
+When dealing with sequences, the order of the inputs matters, meaning that the output at time $t$ may depend on previous inputs.
+
+There are five main types of sequence problems:
+
+- **One to one:** fixed-size input, fixed-size output
+- **One to many:** one input, sequence output
+- **Many to one:** sequence input, one output
+- **Many to many (not synced):** sequence in, sequence out, output starts after reading the input
+- **Many to many (synced):** output at each input step
+
+There are two families of models:
+
+- **Memoryless models:** the output depends only on a fixed window of past inputs that is fed to the network
+- **Models with memory:** the output depends on the entire history of past inputs, represented by a hidden state
+
+### Memoryless models
+
+In **memoryless models**, the output at time $t$ is a function of the current input and a fixed number of previous inputs. This can be implemented using:
+
+- **Autoregressive:** predict the next input from previous ones using delay
+- **Feed-forward:** generalize autoregressive models using non-linear hidden layers, fed with a window of past inputs
+
+### Recurrent neural network
+
+**Recurrent neural networks (RNNs)** are a type of neural network that can process sequences of inputs by maintaining a hidden state that captures information about previous inputs.
+
+The **memory** is a distributed hidden layer that is updated using a non-linear transformation of the current input and the previous hidden state. The output is based on the hidden state (and possibly on the input)
+
+The RNN can be described by the following equations:
+
+- Output layer: $g^t(x_n | w)$
+$$g^t(x_n | w) = g(\sum_{j=0}^{J} w_{1j}^{(2)}\, h_j^t(\cdot) + \sum_{b=0}^{B} v_{1b}^{(2)}\, c_b^t(\cdot))$$
+
+- Forward layer: $h_j^t(\cdot)$
+$$h_j^t(\cdot) = h_j(\sum_{i=0}^{I} w_{ji}^{(1)}\, x_{i,n}^t + \sum_{b=0}^{B} v_{jb}^{(1)}\, c_b^{t-1})$$
+
+- Memory layer: $c_b^t(\cdot)$
+$$c_b^t(\cdot) = c_b(\sum_{i=0}^{I} w_{bi}^{(1)}\, x_{i,n}^t + \sum_{b'=0}^{B} v_{bb'}^{(1)}\, c_{b'}^{t-1})$$
+
+### Backpropagation through time
+
+To train a recurrent neural network, the **backpropagation through time (BPTT)** algorithm is used. It is an extension of backpropagation that takes into account the temporal dependencies in the data.
+
+1. The network is **unrolled** in time, creating a copy of the network for each time step.
+2. All copies share the same weights
+3. The error is computed at each time step and backpropagated through the unrolled network, updating the weights based on the accumulated gradients.
+4. The weights are updated using the average of the gradients from all time steps:
+$$W_B = W_B - \eta \frac{1}{U}\sum_{u=0}^{U-1}\frac{\partial E}{\partial W_B^{t-u}} \qquad V_B = V_B - \eta \frac{1}{U}\sum_{u=0}^{U-1}\frac{\partial E^t}{\partial V_B^{t-u}}$$
+
+Due to the vanishing gradient problem, BPTT is not able to train RNNs significantly back in time, so it is common to use **truncated BPTT** with a fixed number of time steps $U$.
+
+### Long Short-Term Memory (LSTM)
+
+**Long Short-Term Memory (LSTM)** is a type of recurrent neural network that is designed to overcome the vanishing gradient problem by introducing a memory cell that can maintain its state over long periods of time.
+
+This is done with a memory cell built from logistic and linear units with **multiplicative** interactions (gates):
+
+- **Input gate**: decides whether a new value is written to the cell
+$$i_t = \sigma(W_i [h_{t-1}, x_t] + b_i) \qquad \tilde{C}_t = \tanh(W_C [h_{t-1}, x_t] + b_C)$$
+- **Forget gate**: decides whether the old value is kept or discarded
+$$f_t = \sigma(W_f [h_{t-1}, x_t] + b_f)$$
+- **Memory gate**: combines the kept state and the new value
+$$C_t = f_t \cdot C_{t-1} + i_t * \tilde{C}_t$$
+- **Output gate**: decides what is exposed
+$$o_t = \sigma(W_o [h_{t-1}, x_t] + b_o) \qquad h_t = o_t * \tanh(C_t)$$
+
+#### Gated Recurrent Unit (GRU)
+
+**Gated Recurrent Unit (GRU)** is a simpler alternative to LSTM that combines the forget and input gates into a single **update gate** $z_t$, and merges the cell state and hidden state.
+
+$$z_t = \sigma(W_z[h_{t-1}, x_t]) \qquad r_t = \sigma(W_r[h_{t-1}, x_t])$$
+
+$$\tilde{h}_t = \tanh(W[r_t * h_{t-1}, x_t]) \qquad h_t = (1 - z_t) * h_{t-1} + z_t * \tilde{h}_t$$
+
+### Bidirectional Architectures
+
+In a **bidirectional** architecture, the network processes the input sequence in both directions: left-to-right and right-to-left. This allows the model to capture dependencies that might be missed by unidirectional models.
