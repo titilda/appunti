@@ -560,3 +560,42 @@ This model have two variants:
 The learned embeddings capture semantic and syntactic relationships between words. Words that are semantically similar are close in the embedding space, and certain relationships can be represented as vector arithmetic:
 
 $$w_{king} - w_{man} + w_{woman} \cong w_{queen} \qquad w_{paris} - w_{france} + w_{italy} \cong w_{rome}$$
+
+## Sequence to Sequence Modeling
+
+Given an input sequence $x = (x_1, \dots, x_m)$ and a target sequence $y = (y_1, \dots, y_n)$ (e.g. translation), we want the sequence maximizing the conditional probability $P(y | x)$:
+
+$$y^* = \arg\max_y P(y_1, \dots, y_n | x_1, \dots, x_m)$$
+
+A model is parameterized by $\theta$ and trained on a dataset of pairs $\langle x, y\rangle$ to learn the conditional distribution $p(y | x, \theta)$.
+
+In this case we talk about **conditional language modeling**, as we are modeling the probability of a sequence given another sequence.
+
+### Encoder-decoder framework
+
+The **encoder-decoder** framework is a common architecture for sequence-to-sequence tasks:
+
+- An **encoder** processes the input sequence and produces a fixed-size context vector that summarizes the input
+- A **decoder** generates the output sequence based on the context vector and its own previous outputs to generate the vector representation of the context $h$
+- A **softmax** layer produces a probability distribution over the vocabulary for the next word
+
+### Seq2Seq Training
+
+Given a pair $\langle x, y\rangle$, at each step the model predicts $p_t = p(\cdot | y_1, \dots, y_{t-1}, x_1, \dots, x_m)$. With a one-hot target $y_t$, the cross-entropy loss is
+
+$$\mathrm{loss}_t(p_t, y_t) = -\sum_{i=1}^{\| V\|} y_t^{(i)} \log p_t^{(i)} = -y_t^T \log(p_t)$$
+
+Than over the sequence is:
+
+$$-\sum_{t=0}^{n} y_t^T \log(p_t)$$
+
+During the training the decoder takes as input the target token fron the training data, while at inference time uses it's own previous output.
+
+#### Special tokens
+
+There are some special tokens that are used during the training and inference of sequence-to-sequence models:
+
+- `<PAD>`: used to pad sequences to the same length within a batch
+- `<EOS>`: marks the end of a sequence, allowing the decoder to know when to stop generating
+- `<UNK>`: replaces words that are not in the vocabulary, allowing the model to handle unknown words
+- `<SOS>` / `<GO>`: used as the input of the first decoder step, signaling the decoder to start generating the output sequence
