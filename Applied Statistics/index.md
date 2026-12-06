@@ -620,3 +620,30 @@ Predictors can also include information from the neighbors, _including their lab
 
 Use of graph-derived features opens the possibility of using features that may _not_ be available at prediction time: in this case we use predicted probabilities instead of true labels.
 
+# Neural Networks
+
+_Note: this section is only a light introduction. We have [more notes available](../Advanced%20Neural%20Networks%20and%20Deep%20Learning/index.html) which go way deeper in the field._
+
+A **neuron** is a generalization of a logistic regression: it takes the same weighted sum of input variables but can use arbitrary nonlinear activation functions. A single neuron alone cannot capture interactions between variables, for it you need **fully-connected layers** of neurons.
+
+Each layer creates a new representation of input data from the representation provided by the previous layer. Since all neurons of a layer can read from all the neurons of the previous layer (_soprassedendo_ on all the weird skip connections, feedbacks and black magic, like U-Nets and ResNets), interaction are naturally captured by the network.
+
+While the activation function of hidden layers is more or less arbitrary (it just needs to be non-linear, otherwise it does nothing), the one associated with the output layer depends on the model task: **identity** (or linear) for regression, **sigmoid** for binary classification (in this case the last layer is usually composed by one single neuron) and **softmax** for multiclass classification.
+
+While the formers are element-wise, the latter needs the outputs from all the neurons to compute each element of the output vector.
+
+Neural networks are _automagic_: they not only can be used to learn a classifier but can also learn what features to extract!.
+
+The more layers and the more neurons a model has, the greater the complexity of the features and classifier that can be learned, but overshooting can cause overfitting issues.
+
+Weights and biases makes the set of learnable parameters of a neural network. Given a loss function (the distance between the model prediction and the actual value), the network is trained trying to identify the parameters that minimized it. Different loss functions performs differently with different tasks: **MSE** is used for regression, **binary crossentropy** is used for binary classification and **categorical crossentropy** is used for multiclass classification.
+
+Weights are modified according to a learning rate: if it is too high, it will be difficult to find good parameters (oscillation or divergence), otherwise, if it is too low, convergence may take a long time.
+
+In order to train a neural network, available data is split into **train**, **validation** and **test** datasets. The first is used to train the model and to compute loss, the second is used to choose hyperparameters and the latter is used to evaluate how the final model generalizes. Failing to split the data this way may lead to **data leakage**, which in turn leads to models that apparently perform really well but that will dramatically fail to generalize on new data.
+
+In order to improve on generalization capabilities and to reduce overfitting risk, **weight decay** (L2 regularization) and **dropout** (randomly nullify neuron inputs) are used to force the model to keep weights small and to learn reduntant and robust representations.
+
+While neural networks are very powerful, it may be very hard to _interpret_ them and understand why weights are like they are.
+
+
