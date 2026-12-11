@@ -9,7 +9,7 @@ author:
 
 ### Item Content Matrix (ICM)
 
-The **Item Content Matrix (ICM)** stores item metadata as a matrix with items $i$ as rows and attributes $a$ as columns.
+The **Item Content Matrix (ICM)** ($C \in \mathbb{R}^{|I| \times |A|}$) stores item metadata as a matrix with items $i$ as rows and attributes $a$ as columns.
 
 Each entry indicates how strongly an attribute applies to an item:
 
@@ -19,7 +19,7 @@ Each entry indicates how strongly an attribute applies to an item:
 
 ### User-Rating Matrix (URM)
 
-The **User-Rating Matrix (URM)** $R$ records interactions between users $u$ (rows) and items $i$ (columns), where cell $r_{ui}$ represents the feedback from user $u$ on item $i$.
+The **User-Rating Matrix (URM)** ($R \in \mathbb{R}^{|U| \times |I|}$) records interactions between users $u$ (rows) and items $i$ (columns), where cell $r_{ui}$ represents the feedback from user $u$ on item $i$.
 
 Usually URMs are heavily **sparse**, as each user interacts with only a tiny fraction of the catalog, most entries are missing, and the matrix is mostly zeros.
 
@@ -145,7 +145,7 @@ Offline evaluation tests the generalization on historical interaction data. It i
 
 The error can be measured with **Mean Absolute Error (MAE)** or **Mean Squared Error (MSE)**:
 
-$$\text{MAE} = \frac{\sum_{(u,i) \in T} \vert{}r_{ui} - \tilde{r}_{ui}\vert{}}{N_T}$$
+$$\text{MAE} = \frac{\sum_{(u,i) \in T} |r_{ui} - \tilde{r}_{ui}|}{N_T}$$
 
 $$\text{MSE} = \frac{\sum_{(u,i) \in T} (r_{ui} - \tilde{r}_{ui})^2}{N_T}$$
 
@@ -198,3 +198,65 @@ Datasets are split into training and test sets to evaluate generalization. The s
 - **Hold-out of ratings**: Hides a subset of ratings for testing while leaving other ratings of the same users in training.
 - **Hold-out of users**: Hides entire test users' interactions from training so test users are unseen during model training; only applicable to **inductive** models.
 - **Time-based split**: Splits interactions by timestamp so training precedes testing, preventing leakage from the future. Choosing the cutoff involves trade-offs: a short test window assumes frequent retraining, a long window risks model staleness.
+
+## Content-Based Filtering
+
+Content-based filtering (CBF) compares items using their attributes. The underlying assumption is that a user who likes an item will likely enjoy items with similar attributes.
+
+### Similarity
+
+The similarity between items $i$ and $j$ can be computed using their attribute vectors $\vec{i}$ and $\vec{j}$ (rows of the ICM $C$).
+
+The simplest approach is a raw dot product, which counts shared attributes but is unbounded and favors items with many attributes:
+
+$$s_{ij} = \vec{i} \cdot \vec{j} = \sum_a i_a j_a$$
+
+Normalizing it leads to the **cosine similarity**, which measures the cosine of the angle $\theta$ between vectors, preventing items with many attributes from dominating:
+
+$$s_{ij} = \frac{\sum_a i_a j_a}{\sqrt{\sum_a i_a^2 \cdot \sum_a j_a^2}} = \frac{\vec{i} \cdot \vec{j}}{|\vec{i}|_2 \cdot |\vec{j}|_2} = \cos\theta$$
+
+To penalize high similarities between items with low attributes, a **shrink term** $t$ is added to the denominator:
+
+$$s_{ij} = \frac{\vec{i} \cdot \vec{j}}{|\vec{i}|_2 \cdot |\vec{j}|_2 + t}$$
+
+It is possible to represent all the pairwise similarities between items in a single matrix $S \in \mathbb{R}^{|I| \times |I|}$, where each entry $s_{ij}$ is the similarity between items $i$ and $j$. Most similarity matrices are **symmetric** ($s_{ij} = s_{ji}$) and the main diagonal is usually removed to avoid recommending itself.
+
+$$S = \frac{C \cdot C^T}{\vec{n} \otimes \vec{n} + t}$$
+
+where:
+
+- $C \in \mathbb{R}^{|I| \times |A|}$ is the item-content matrix (ICM)
+- $\vec{n} \in \mathbb{R}^{|I|}$ is the vector of item norms ($n_i = \sqrt{\sum_{a \in A} c_{ia}^2}$)
+- $t$ is the shrink term.
+
+### Content-Based Recommendation
+
+Content-based recommendation uses the similarity matrix $S$ to find items similar to those the user has interacted with:
+
+$$\tilde{r}_{ui} = \frac{\sum_j r_{uj} \cdot s_{ji}}{\sum_j s_{ji}}$$
+
+For **top-$N$ recommendation**, ranking order is preserved without the normalization.
+
+### K-Nearest Neighbors (KNN)
+
+A full similarity matrix is dense (computationally heavy) and contains many small similarity values that act as noise. Keeping only the $K$ highest similarities per item row sparsifies $S$ and filters out weak/noisy neighbors:
+
+$$\tilde{r}_{ui} = \frac{\sum_{j \in \text{KNN}(i)} r_{uj} \cdot s_{ji}}{\sum_{j \in \text{KNN}(i)} s_{ji}}$$
+
+A very small $K$ leaves too little data for reliable estimation, while a very large $K$ reintroduces noisy low-similarity items.
+
+### TF-IDF
+
+To increase the discriminative power of item attributes, it is possible to assign weights to each attribute rather than treating them equally. This is especially useful when some attributes are more informative than others.
+
+The first step is to compute the **Term Frequency (TF)** of each attribute for each item, which measures how often an attribute appears in an item relative to the total number of attributes for that item (for binary attributes, this is often $1$). Items with many attributes will have smaller weights for each individual attribute:
+
+$$\text{TF}_{a,i} = \frac{N_{a,i}}{N_i}$$
+
+The second step is to compute the **Inverse Document Frequency (IDF)** of each attribute, which measures how specific an attribute is across the entire catalogue of $N_{\text{ITEMS}}$ items. An item attribute that appears in all items carries no discriminative signal, while rarer attributes receive higher weight:
+
+$$\text{IDF}_a = \log \frac{N_{\text{ITEMS}}}{N_a}$$
+
+Toghether, they form the **TF-IDF** weighting:
+
+$$\text{TF-IDF} = \text{TF} \times \text{IDF}$$
