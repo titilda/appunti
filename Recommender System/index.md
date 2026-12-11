@@ -134,3 +134,67 @@ Online evaluation measures real user reactions and interaction with the system i
 - **A/B testing**: Routes part of live traffic across variants and compares outcomes before full rollout. In case of negative performance, the impact is isolated.
 - **Controlled experiments**: Participants test a feature in a non-production or controlled setup. This leads to a non natural context that might affect the actions.
 - **Crowdsourcing**: Pays online participants to perform tasks, not in a controlled environment.
+
+### Offline Evaluation
+
+Offline evaluation tests the generalization on historical interaction data. It is cheaper and faster than online evaluation.
+
+#### Rating Prediction
+
+**Rating prediction** evaluate how closely predicted ratings $\tilde{r}_{ui}$ match ground-truth ratings $r_{ui}$ on a test set $T$ of size $N_T$.
+
+The error can be measured with **Mean Absolute Error (MAE)** or **Mean Squared Error (MSE)**:
+
+$$\text{MAE} = \frac{\sum_{(u,i) \in T} \vert{}r_{ui} - \tilde{r}_{ui}\vert{}}{N_T}$$
+
+$$\text{MSE} = \frac{\sum_{(u,i) \in T} (r_{ui} - \tilde{r}_{ui})^2}{N_T}$$
+
+Error metrics assume **Missing at Random (MAR)** where unknown entries have the same distribution as the observed entries. This is false in practice because most unrated items are items users chose not to interact with and dislike.
+
+#### Classification Metrics
+
+**Classification metrics** evaluate how well the system predicts whether an item is relevant or not to a user.
+
+- **True Positives (TP)**: Recommended items that are relevant.
+- **False Positives (FP)**: Recommended items that are non-relevant.
+- **False Negatives (FN)**: Relevant test items not recommended.
+- **True Negatives (TN)**: Non-relevant items not recommended.
+
+From these, we can compute **Recall** and **Precision**:
+
+$$\text{Recall}(N) = \frac{\text{TP}}{\text{TP} + \text{FN}} = \frac{\#\text{hits}}{\#\text{relevant test items}}$$
+
+$$\text{Precision}(N) = \frac{\text{TP}}{\text{TP} + \text{FP}} = \frac{\#\text{hits}}{N}$$
+
+Classification metrics treat unknown ratings under the **Missing as Negative (MAN)** assumption where unknown items are treated as non-relevant. This is more realistic than MAR, but still an approximation.
+
+#### Ranking Metric
+
+**Ranking metrics** evaluate how well the system orders items by relevance.
+
+In this case a list of $N$ recommended items is produced for each user, and the order matters. As $N$ increases, it is possible to define different behaviors for different recommenders:
+
+- **Perfect recommender**: Maintains precision of $1$ while recall rises to $1$ as all relevant items are retrieved, then precision drops as non-relevant items fill the list.
+- **Random recommender**: Recall increases with $N$ while precision stays roughly constant around the relevant-item base rate (with high empirical variance).
+- **Anti-perfect recommender**: Places relevant items at the very end, keeping precision near $0$ until non-relevant items are exhausted.
+- **Normal recommender**: Typically trades off decreasing precision for increasing recall as $N$ increases.
+
+The area under the precision-recall curve define the **Average Precision (AP)**, that usually is truncated at a cutoff $N$ as $\text{AP}(N)$, and the **Mean Average Precision (MAP)** averages AP across users.
+
+**Discounted Cumulative Gain (DCG)** rewards relevant items while discounting lower ranks:
+
+$$\text{DCG}@N = \sum_{i=1}^{N} \frac{\text{rel}(i)}{\log_2(i + 1)}$$
+
+where $\text{rel}(i) \in \{0, 1\}$ indicates relevance at rank $i$.
+
+This value can be normalized by the ideal ranking $\text{IDCG}@N$ (all relevant items placed at the top up to $N$) to obtain the **Normalized Discounted Cumulative Gain (NDCG)**:
+
+$$\text{NDCG}@N = \frac{\text{DCG}@N}{\text{IDCG}@N}$$
+
+#### Dataset Partitioning
+
+Datasets are split into training and test sets to evaluate generalization. The split can be done in several ways:
+
+- **Hold-out of ratings**: Hides a subset of ratings for testing while leaving other ratings of the same users in training.
+- **Hold-out of users**: Hides entire test users' interactions from training so test users are unseen during model training; only applicable to **inductive** models.
+- **Time-based split**: Splits interactions by timestamp so training precedes testing, preventing leakage from the future. Choosing the cutoff involves trade-offs: a short test window assumes frequent retraining, a long window risks model staleness.
