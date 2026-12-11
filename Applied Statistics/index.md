@@ -540,5 +540,110 @@ In addition, each tree should be fitted with both row and column subsampling.
 
 It is possible to combine ensemble methods and all the other methods above, with a procedure called **stacking**: many models are trained with different algorithms and a **meta learner** learns how to combine their outputs. Obviously, to prevent data leakage, the meta learner should _not_ be trained on the same observations that were used to train the other models.
 
-<!-- 09 -->
+# Graph Theory and Network Analysis
+
+For this section, the reader will be expected to have a basic understanding of graph terminology.
+
+::: {.collapsible title="Graph terminology review"}
+A graph is an ordered pair $G = (V, E)$, where $V$ is the set of **vertices** (a.k.a. **nodes**/**points**) and $E$ is the set of **edges** connecting the vertices. An edge may be directed or undirected and may have a weight associated with it. $u, v \in V$ are **adjacent** if $\{u, v\} \in E$. If a graph is unweighted, then, we consoder the weight of each edge to be 1. The distance between two points $d(u, v)$ is the sum of the weights of the shortest path between them.
+:::
+
+Graph are useful to represent connectios and relations between entities (e.g. follows in a social network, public transport maps, etc.).
+
+## Structure learning
+
+Structure of a network can be learned in both a supervised and unsupervised ways.
+
+Unsupervised methods includes **threshold methods** (given a distance function, connect nodes whose distance is smaller than a chosen threshold), **neighborhood methods** (given a distance function, connect each node to its $N$ nearest neighbors) and **sparsity-based dependency graphs** (see below).
+
+To learn a model structure using sparsity-based methods, for each node $X_j$ we fit a LASSO regressor using all the other nodes as a predictor:
+
+$$
+X_j = \sum_{k \ne j} \beta_{jk} X_k + \varepsilon_j \qquad \hat \beta_j = \argmin \left[ \sum_{i=1}^n {\left( x_ij - \sum_{k \ne j}{\beta_{jk} x_{ik}} \right)^2} + \lambda \sum_{k \ne j} |\beta_{jk}| \right]
+$$
+
+Since we added a LASSO penalty, many $\beta_{jk}$ sill be zero. In such a case, we do not draw an edge $X_j \longleftarrow X_k$.
+
+## Node importance
+
+Importance is a real valued function which can be used to rank nodes.
+
+We define **degree centrality** as the number of node neighbors. For directed graph, it can be split into **in-degree** (number of inbound edges) and **out-degree** (number of outbound edges). We denote with $\Delta(G)$ the maximum of the degrees and with $\delta(G)$ the minumum.
+
+**Closeness centrality** measures how close a node is to all the other nodes and it is measured with
+
+$$
+C_C(u) = \frac{1}{\sum_v d(u, v)}
+$$
+
+This metric is used to identify the nodes that can be used to reach the rest of the network quickly. The smaller the metric, the more central the node is.
+
+**Betweenness centrality** is used to measure how much a node is between other paths. It is used to identify bottlenecks between other nodes and it is measured with
+
+$$
+C_B(s) = \sum_{u \ne v \ne s \ne u} \frac{\text{\# shortest paths from $u$ to $v$ passing through $s$}}{\text{\# shortest paths from $u$ to $v$}}
+$$
+
+**Eigenvector centrality** takes into consideration the importance of the neighbors. <!-- TODO: ma scusa eh, se x_i dipende da x_j, è una dipendenza ciclica, no? Come si calcola 'sta roba? Si parte direttamente dall'autovettore e bona? --> <!-- TODO: parlade dell'autovettore -->
+
+**Clustering coefficient** measures how strong is the connections between neighbors of a node. It is computed with
+
+$$
+C_i = \frac{\text{Number of edged amond neighbors of $i$}}{\text{Maximum possible number of edges among neighbors of $i$}}
+$$
+
+The denominator of the previous fraction can be computed: let $n$ be the number of neighbor of node $i$, then the denominator can be computed as $n \cdot (n-1) / 2$.
+
+The **degree distribution** is the relative frequency of node degrees in the network, i.e. given a random node, what is the probability for that node to have a given degree. Nodes with high degree are called **hubs**.
+
+Random networks have a degree distribution that resembles a bionomial one while **scale-free** network followd a power-law distribution.
+
+**Density** measures the ratio of the number of edges compared with the maximum amopunt of edges that can appear in the graph:
+
+$$
+D = \frac{2|E|}{|V|(|V|-1)}
+$$
+
+## Community detection
+
+Usually graph can be partitioned into **communities**, which are subgraphs with higher densities that are sparsely connected with other communities.
+
+There are many formal definitions for the term "community", each one with their own algorithms.
+
+<!-- TODO: 09:30-33 -->
+
+## Node classification
+
+In order to classify nodes, we take a sample of **graph-derived features** (e.g. degree, coseness, betweenness, etc.) and use them as predictors for the label (**local prediction**).
+
+Predictors can also include information from the neighbors, _including their label_ (**relational prediction**). Since at beginning no nodes have a label assigned, to prevent circular dependencies, first, a local model is fit using only local features, then we fit a relational model using the newly obtained labels and update all the labels using this model. The update is repeated using the newest labels until the assignment converges.
+
+Use of graph-derived features opens the possibility of using features that may _not_ be available at prediction time: in this case we use predicted probabilities instead of true labels.
+
+# Neural Networks
+
+_Note: this section is only a light introduction. We have [more notes available](../Advanced%20Neural%20Networks%20and%20Deep%20Learning/index.html) which go way deeper in the field._
+
+A **neuron** is a generalization of a logistic regression: it takes the same weighted sum of input variables but can use arbitrary nonlinear activation functions. A single neuron alone cannot capture interactions between variables, for it you need **fully-connected layers** of neurons.
+
+Each layer creates a new representation of input data from the representation provided by the previous layer. Since all neurons of a layer can read from all the neurons of the previous layer (_soprassedendo_ on all the weird skip connections, feedbacks and black magic, like U-Nets and ResNets), interaction are naturally captured by the network.
+
+While the activation function of hidden layers is more or less arbitrary (it just needs to be non-linear, otherwise it does nothing), the one associated with the output layer depends on the model task: **identity** (or linear) for regression, **sigmoid** for binary classification (in this case the last layer is usually composed by one single neuron) and **softmax** for multiclass classification.
+
+While the formers are element-wise, the latter needs the outputs from all the neurons to compute each element of the output vector.
+
+Neural networks are _automagic_: they not only can be used to learn a classifier but can also learn what features to extract!.
+
+The more layers and the more neurons a model has, the greater the complexity of the features and classifier that can be learned, but overshooting can cause overfitting issues.
+
+Weights and biases makes the set of learnable parameters of a neural network. Given a loss function (the distance between the model prediction and the actual value), the network is trained trying to identify the parameters that minimized it. Different loss functions performs differently with different tasks: **MSE** is used for regression, **binary crossentropy** is used for binary classification and **categorical crossentropy** is used for multiclass classification.
+
+Weights are modified according to a learning rate: if it is too high, it will be difficult to find good parameters (oscillation or divergence), otherwise, if it is too low, convergence may take a long time.
+
+In order to train a neural network, available data is split into **train**, **validation** and **test** datasets. The first is used to train the model and to compute loss, the second is used to choose hyperparameters and the latter is used to evaluate how the final model generalizes. Failing to split the data this way may lead to **data leakage**, which in turn leads to models that apparently perform really well but that will dramatically fail to generalize on new data.
+
+In order to improve on generalization capabilities and to reduce overfitting risk, **weight decay** (L2 regularization) and **dropout** (randomly nullify neuron inputs) are used to force the model to keep weights small and to learn reduntant and robust representations.
+
+While neural networks are very powerful, it may be very hard to _interpret_ them and understand why weights are like they are.
+
 
