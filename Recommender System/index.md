@@ -260,3 +260,41 @@ $$\text{IDF}_a = \log \frac{N_{\text{ITEMS}}}{N_a}$$
 Toghether, they form the **TF-IDF** weighting:
 
 $$\text{TF-IDF} = \text{TF} \times \text{IDF}$$
+
+## Collaborative Filtering
+
+**Collaborative filtering** (CF) drops item attributes and relies purely on past user-item interactions in the *User-Rating Matrix* $R$. It uses the assumption that users who liked similar items in the past will like similar items in the future.
+
+### User-Based KNN
+
+The similarity between users $u$ and $v$ can be computed using their rating vectors $\vec{r}_u$ and $\vec{r}_v$ (rows of the URM $R$):
+
+- For **implicit ratings**, the similarity is computed using **cosine similarity** with a shrink term $t$:
+$$s_{uv} = \frac{\sum_i r_{ui} \cdot r_{vi}}{\|\vec{r}_u\| \cdot \|\vec{r}_v\| + t}$$
+
+- For **explicit ratings**, users have different rating scales and tendencies (e.g., generous vs. harsh raters). Change the raw ratings to consider each user's average rating gives the **Pearson correlation coefficient**:
+$$s_{uv} = \frac{\sum_i (r_{ui} - \bar{r}_u) \cdot (r_{vi} - \bar{r}_v)}{\sqrt{\sum_i (r_{ui} - \bar{r}_u)^2 \cdot \sum_i (r_{vi} - \bar{r}_v)^2} + t}$$
+
+Then is possible to introduce sparsity by keeping only the $K$ nearest neighbors $\text{KNN}(u)$ for each user $u$:
+
+$$\tilde{r}_{ui} = \frac{\sum_{v \in \text{KNN}(u)} r_{vi} \cdot s_{vu}}{\sum_{v \in \text{KNN}(u)} s_{vu}}$$
+
+For the explicit rating the mean of the user is added back to the prediction:
+
+$$\tilde{r}_{ui} = \bar{r}_u + \frac{\sum_{v \in \text{KNN}(u)} (r_{vi} - \bar{r}_v) \cdot s_{vu}}{\sum_{v \in \text{KNN}(u)} s_{vu}}$$
+
+This method is **transductive** with respect to new users, as a new user $u'$ is absent from the user-user similarity matrix and requires updating the model to compute $\tilde{r}_{u'i}$.
+
+### Item-Based KNN
+
+The similarity between items $i$ and $j$ can be computed using their rating vectors $\vec{r}_i$ and $\vec{r}_j$ (columns of the URM $R$):
+
+- For **implicit ratings**, the similarity is computed using **cosine similarity** with a shrink term $t$:
+
+$$s_{ij} = \frac{\sum_u r_{ui} \cdot r_{uj}}{\|\vec{r}_i\|_2 \cdot \|\vec{r}_j\|_2 + t}$$
+
+- For **explicit ratings**, it uses **adjusted cosine similarity**, that subtracts each user's average rating $\bar{r}_u$ (with shrink term $t$) to remove rating-scale differences across users:
+
+$$s_{ij} = \frac{\sum_u (r_{ui} - \bar{r}_u) \cdot (r_{uj} - \bar{r}_u)}{\sqrt{\sum_u (r_{ui} - \bar{r}_u)^2 \cdot \sum_u (r_{uj} - \bar{r}_u)^2} + t}$$
+
+This method is **inductive** with respect to new users, as it can predict $\tilde{r}_{u'i}$ for a new user $u'$ using their profile $r_{u'}$ and the existing item-item similarity matrix.
