@@ -5,19 +5,6 @@ author:
 ---
 
 
-A **recommender system** suggests items that should be useful to a user, either by tailoring suggestions to individual behavior (**personalized**) or by relying on aggregate user behavior and editorial choices (**non-personalized**).
-
-Rather than acting as a static lookup table, the system forms a feedback loop: a dataset of users, items, and interactions feeds an algorithm that builds a model, which serves recommendations through a user interface and captures new user feedback.
-
-```mermaid
-graph LR
-    A[Dataset] --> B[Algorithm]
-    B --> C[Model]
-    C --> D[User Interface]
-    D --> E[User Interaction]
-    E --> A
-```
-
 ## Data Structures for Recommendation
 
 ### Item Content Matrix (ICM)
@@ -96,3 +83,54 @@ $$b_u = \frac{\sum_{i \in I} r_{ui}''}{N_u + t}$$
 
 6. **Predicted rating:**
 $$\tilde{r}_{ui} = \mu + b_i + b_u$$
+
+## Recommender System Evaluation
+
+Recommender systems form a feedback loop: a *dataset* of users, items, and interactions feeds an *algorithm* that builds a *model*, which serves recommendations through a *user interface*, and captures new user feedback.
+
+```mermaid
+graph LR
+    A[Dataset] --> B[Algorithm]
+    B --> C[Model]
+    C --> D[User Interface]
+    D --> E[User Interaction]
+    E --> A
+```
+
+The quality is evaluated:
+
+- **Offline**: Using historical datasets, algorithms, and partitioning/metrics to measure generalization and performance.
+- **Online**: Capturing real user interaction and UI effects to assess the system's impact in a live environment.
+
+### Quality Indicators
+
+#### User-Centric Metrics
+
+The main metric is **Accuracy / Relevance** that measures how well recommended items match what a user likes—based on predicted rating values. It reflects short-term alignment and favors safe choices (*exploitation*).
+
+Then there are **Beyond-accuracy** metrics that represent more riskier recommendations to that might increase user satisfaction and long-term engagement (*exploration*):
+
+- **Diversity**: Whether recommendations vary or repeat minor variations of the same thing. Low diversity feels becomes boring or trivial, higher diversity supports discovery.
+- **Novelty**: Whether recommended items are unfamiliar to the user. Popular items are often already known or consumed outside the platform.
+- **Serendipity**: Whether recommendations surprise the user with unexpected items—outside usual searches and hard to discover alone, but that are also relevant.
+- **Coverage**: The fraction of catalogue items recommended at least once. Optimizing solely for relevance concentrates recommendations on a narrow, safe subset.
+- **Consistency**: How quickly recommendations change over time. Immediate change based on latest interaction means rapid adaptation but might disorient the user.
+- **Fairness**: Whether recommendation quality is consistent across user groups and whether content providers receive equitable exposure rather than systemic bias.
+
+#### Ops-Centric Metrics
+
+**Ops-Centric Metrics** measure the system's operational performance:
+
+- **Scalability**: How expensive is to train the model in terms of energy and memory, and how frequently retrain is to avoid staleness.
+  - **inductive** models can incorporate new data/users without full retraining (typically via $\tilde{r}_u = g(\text{model}, r_u)$).
+  - **transductive** models rely on memorized training quantities and cannot handle new users without updating/retraining (typically $\tilde{r}_u = g(\text{model}, u)$).
+- **Serving time**: Latency to produce recommendations. This comprehend the generation and the postprocessing (filtering or business logic) of the recommendation list.
+
+### Online Evaluation
+
+Online evaluation measures real user reactions and interaction with the system in a live environment. It is the most reliable evaluation method, but it is expensive and slow to run.
+
+- **Direct user feedback**: Request explicit ratings from users (5 star, like, etc). This can annoy the users and suffer from low reliability if intrusive, so it works best when optional.
+- **A/B testing**: Routes part of live traffic across variants and compares outcomes before full rollout. In case of negative performance, the impact is isolated.
+- **Controlled experiments**: Participants test a feature in a non-production or controlled setup. This leads to a non natural context that might affect the actions.
+- **Crowdsourcing**: Pays online participants to perform tasks, not in a controlled environment.
