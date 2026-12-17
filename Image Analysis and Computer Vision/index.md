@@ -1,0 +1,717 @@
+---
+title: Image Analysis and Computer Vision
+author:
+  - "Andrea Lunghi"
+---
+
+## Camera
+
+A camera is a plane of photosensitive elements (**pixels**, *PIcture ELements*) that convert light into an electrical signal.
+
+### Lens model
+
+Without anything in front of it, every pixel would receive light from every direction and the image would be a uniform blur. The **optical system** (a lens) solves this by making each pixel respond to light arriving from *one direction*.
+
+A lens is modelled as the intersection of two spheres with radius $\rho_1$ and $\rho_2$, which origins are placed on the **optical axis**.
+
+Two assumptions keep the maths linear:
+
+- **Thin lens**: the light path inside the glass is negligible, so a ray hits both surfaces at the same distance $Y$ from the optical axis.
+- **Small angles**: the surface normals form small angles with the optical axis, so $\sin\alpha \approx \alpha$, with
+
+$$\alpha_1 = \frac{Y}{\rho_1}, \qquad \alpha_2 = -\frac{Y}{\rho_2}$$
+
+#### Refraction
+
+A ray crosses two interfaces: air to glass, then glass to air. At each interface the ray is deviated according to Snell's law:
+
+$$n_1 \sin\theta_1 = n_2 \sin\theta_2$$
+
+where:
+
+- $n_1, n_2$ are the refractive indices of the two materials
+- $\theta_1, \theta_2$ are the angles of incidence and refraction measured from the surface normal
+
+With the small-angle approximation, the two refractions become (with $\theta$ the incoming angle, $\theta'$ the angle inside the glass, $\theta''$ the outgoing angle):
+
+$$\frac{\theta - \alpha_1}{\theta' - \alpha_1} = \frac{\theta'' - \alpha_2}{\theta' - \alpha_2} = n$$
+
+Solving for $\theta''$ gives the **deviation angle**:
+
+$$\delta\theta = \theta'' - \theta = (n-1)\, Y (\frac{1}{\rho_1} + \frac{1}{\rho_2})$$
+
+where $n$ is the refractive index of the lens.
+
+#### Focal distance
+
+All the rays parallel to each other will meet at a single point (**focal point**) after passing through the lens. The distance from the lens to this point is the **focal distance** $f$:
+
+$$f = \frac{1}{(n-1)(\dfrac{1}{\rho_1} + \dfrac{1}{\rho_2})}$$
+
+The focal distance depends only on the lens, not on the incoming direction. This means that all the rays from any directions converge at the same distance $f$ from the lens creating the **focal plane**. The focal plane is perpendicular to the optical axis and is located at $Z = -f$.
+
+![Rays parallel to each other converge on the focal plane: parallel to the axis in $F$, oblique in $F'$](assets/thin-lens.drawio.svg)
+
+### Pin-hole camera model
+
+A point $P$ at finite distance $Z$ emits rays that are not parallel. They converge at a distance $r$ behind the lens given by the Fresnel Law:
+
+$$\frac{1}{Z} + \frac{1}{r} = \frac{1}{f}$$
+
+As each distance $Z$ corresponds to a different $r$, the lens can only focus on one depth at a time.
+
+If the distance $Z(P)$ is much larger than the lens aperture $a$ ($Z(P) \gg a$), the rays from $P$ are effectively parallel and the ray will hit the image plane at a fixed position $f$.
+
+This model is called **pin-hole camera** and represent the lens as a single point (the **center of projection** O).
+
+With this all the rays from $P = (X, Y, Z)$ pass through O and hit the image plane at a single point $p = (x, y)$ at position:
+
+$$x = f\,\frac{X}{Z}, \qquad y = f\,\frac{Y}{Z}$$
+
+![Pin-hole model: similar triangles give the projection of $P$ on the image plane](assets/pinhole.drawio.svg)
+
+## 2D Geometry
+
+Mapping a 3D scene onto a 2D image plane is a non-linear process.
+
+It's possible to describe the 2D geometry of the scene and of the image using **homogeneous coordinates**.
+
+### Point
+
+A point in homogeneous coordinates is a vector in $x: \mathbb{R}^3 \setminus \{(0,0,0)^T\}$ with 3 coordinates $(x, y, w)$. The Cartesian coordinates are recovered by dividing by $w$:
+
+$$x = \begin{bmatrix} x \\ y \\ w \end{bmatrix} = w \begin{bmatrix} X \\ Y \\ 1 \end{bmatrix}, \qquad X = \frac{x}{w},\quad Y = \frac{y}{w}$$
+
+This representation has 3 coordinates for 2 degrees of freedom: the independent quantities are the two ratios $x : y : w$.
+
+#### Points at infinity
+
+A **Point at infinity** is a point with $w = 0$. It has no Cartesian counterpart, but it is perfectly well defined in homogeneous coordinates. It represents the **direction** $[x, y]$ in the Euclidean plane.
+
+![Each ray through the origin is a projective point; it meets the plane $w = 1$ in its Cartesian point, while rays with $w = 0$ never meet it](assets/homogeneous-coordinates.drawio.svg)
+
+### Line
+
+A Euclidean line $aX + bY + c = 0$ is represented in homogeneous coordinates as a vector $l: \mathbb{R}^3 \setminus \{(0,0,0)^T\}$ with 3 coordinates $(a, b, c)$.
+
+The Cartesian equation becomes, with $X = x/w$, $Y = y/w$ and multiplying by $w$:
+
+$$a x + b y + c w = \begin{bmatrix} a & b & c \end{bmatrix} \begin{bmatrix} x \\ y \\ w \end{bmatrix} = l^T \, x = 0$$
+
+where:
+
+- $(a, b)$ is the **normal** to the line (the direction is $[b, -a]$)
+- $c$ is the distance from the origin along the normal
+- Multiply by a factor $\lambda$ doesn't change the line
+
+The line is represented by 3 parameters but has 2 degree of freedom, the ratios $a : b : c$.
+
+#### Point–line duality
+
+The line and the points are **dual** to each other, meaning that the same equation describes both of them. The duality is summarized in the following table:
+
+| Statement | Dual |
+| --- | --- |
+| point | line |
+| is on | goes through |
+| collinear | concurrent |
+
+#### Incidence relation
+
+When a point $x$ is on the line $l$ (or the line $l$ goes though the point $x$) the following relation is satisfied:
+
+$$l^Tx (= x^Tl) = 0$$
+
+A point $x$ is **colinear** with two points $x_1$ and $x_2$ if it is on the line through them and is the solution of the linear system:
+
+$$x = \alpha x_1 + \beta x_2$$
+
+Dually, a line $l$ is **concurrent** with two lines $l_1$ and $l_2$ if it goes through their intersection and is the solution of the linear system:
+
+$$l = \alpha l_1 + \beta l_2$$
+
+#### Line at infinity
+
+The line at infinity is the set of all points at infinity.
+
+It is represented by the vector $l_\infty = (0, 0, \lambda)^T$.
+
+#### Intersection
+
+The intersection of two lines $l_1$ and $l_2$ is a point $x$ that satisfies both equations $l_1^Tx = 0$ and $l_2^Tx = 0$. This means that $x$ is orthogonal to both vectors, and can be computed as the **right null space** of the matrix formed by stacking the two line vectors:
+
+$$x = \text{RNS}\begin{bmatrix} l_1^T \\ l_2^T \end{bmatrix} = l_1 \times l_2$$
+
+Two parallel lines have the same normal $(a, b)$, so $l_1 = (a, b, c_1)$ and $l_2 = (a, b, c_2)$. Their intersection is the point at infinity along the direction $[b, -a]$:
+
+$$l_1 \times l_2 = \begin{bmatrix} b \\ -a \\ 0 \end{bmatrix}$$
+
+The dual of the intersection is the line through two points $x_1$ and $x_2$, which is the right null space of the matrix formed by stacking the two point vectors:
+
+$$l = \text{RNS}\begin{bmatrix} x_1^T \\ x_2^T \end{bmatrix} = x_1 \times x_2$$
+
+### Conic
+
+A conic is the intersection of a cone with a plane and can generate:
+
+- **ellipse**: plane cuts the cone at an angle smaller than the cone's slope
+- **parabola**: plane is parallel to the cone's slope
+- **hyperbola**: plane cuts both sides of the cone
+
+A point $x$ is on a conic $C$ if it satisfies the quadratic equation:
+
+$$x^T \, C \, x = \begin{bmatrix} x & y & w \end{bmatrix} \begin{bmatrix} a & b/2 & d/2 \\ b/2 & c & e/2 \\ d/2 & e/2 & f \end{bmatrix} \begin{bmatrix} x \\ y \\ w \end{bmatrix} = ax^2 + bxy + cy^2 + dxw + eyw + fw^2 = 0$$
+
+The matrix $C$ is called the **conic matrix**. It is symmetric. It has 6 independent entries, but only 5 degree of freedom (the ratios $a:b:c:d:e:f$) because it is homogeneous (multiplying by a non-zero factor doesn't change the conic).
+
+#### Line–conic intersection
+
+Substituting a line into a quadratic equation gives a degree-2 equation, so by the fundamental theorem of algebra there are always two solutions:
+
+- two real distinct points,
+- two real coincident points (tangent line),
+- two complex-conjugate points (no real intersection).
+
+In case of interaction with the line at infinity:
+
+- Parabola: two real coincident solutions
+- Ellipse: two complex conjugate solutions
+- Hyperbola: two real distinct solutions
+
+#### Circular points
+
+**Circular points** are two complex points at infinity that are in the intersection of each circumference:
+
+$$I = \begin{bmatrix} 1 \\ i \\ 0 \end{bmatrix}, \qquad J = \begin{bmatrix} 1 \\ -i \\ 0 \end{bmatrix}$$
+
+### Degenerate conics
+
+If $\text{rank}(C) < 3$ the conic is degenerate:
+
+- **rank 2**: $C = lm^T + ml^T$, so $x^TCx = 2(x^Tl)(m^Tx) = 0$: the points on $l$ or on $m$ (two lines).
+- **rank 1**: $C = ll^T$: the line $l$ counted twice.
+
+### Dual conics
+
+A **dual conic** is a set of lines satisfying
+
+$$l^T C^* l = 0$$
+
+with $C^*$ a $3\times3$ symmetric matrix.
+
+If $C^*$ is non-degenerate, the dual conic is the set of all the lines tangent to the conic $C = (C^*)^{-1}$
+
+In case the conic is degenerate, the dual conic is also degenerate:
+
+- **rank 2**: $C^* = pq^T + qp^T$: lines through $p$ or through $q$.
+- **rank 1**: $C^* = pp^T$: lines through $p$, counted twice.
+
+If the points $p$ and $q$ are the circular points $I$ and $J$, the dual conic is:
+
+$$C^*_\infty = IJ^T + JI^T = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 0 \end{bmatrix}$$
+
+## Transformation
+
+A **projective mapping** (projectivity, homography) $h: \mathbb{P}^2 \to \mathbb{P}^2$ is an invertible map between two projective planes that *preserves collinearity*.
+
+$h$ is projective iff there is an invertible $3\times3$ matrix $H$ with $h(x) = Hx$. So projective maps are **linear in homogeneous coordinates**.
+
+The matrix $H$ has 8 degrees of freedom as it can be scaled by $\lambda \neq 0$ without changing the map.
+
+$$H = \begin{bmatrix} A_{11} & A_{12} & t_1 \\ A_{21} & A_{22} & t_2 \\ v_1 & v_2 & 1 \end{bmatrix}$$
+
+> Examples:
+>
+> - plane-to-image mapping induced by central projection;
+> - two images of the same planar scene;
+> - two images of any scene taken by a camera rotating about its centre;
+> - a shadow of a planar silhouette cast on the ground.
+
+The transformation of an element from a projective plane to the other is:
+
+- Point: $x \to Hx$
+- Line: $l \to H^{-T}l$
+- Conic: $C \to H^{-T} C H^{-1}$
+- Dual Conic: $C^* \to H C^* H^T$
+
+### Homography Estimation
+
+As $H$ has 8 degree of freedom, is possible to estimate it using at least four correspondences ($x_i = H x_i$):
+
+$$x_i^\prime \times Hx_i = \begin{bmatrix} 0^T & -w_i^\prime x_i^T & y_i^\prime x_i^T \\ w_i^\prime x_i^T & 0^T & -x_i^\prime x_i^T \\ -y_i^\prime x_i^T & x_i^\prime x_i^T & 0^T \end{bmatrix} \begin{bmatrix} h_1 \\ h_2 \\ h_3 \end{bmatrix} = 0$$
+
+where $h_j$ are the rows of $H$. The third row is a combination of the first two.
+
+$A_{2n\times 9}h = 0$ (n is the amount of points) has no exact solution, so it require minimizing the algebraic error:
+
+$$h = \argmin_{h} \|Ah\|_2, \quad \|h\|_2 = 1$$
+
+The solution is the eigenvector of $A^TA$ with the smallest eigenvalue. Using SVD, $A = UDV^T$, $h$ is the last column of $V$.
+
+### Vanishing Points and Vanishing Line
+
+The image of a set of parallel lines is a set of *concurrent* lines. The common point $x'_\infty$ is the image of the point at infinity of that direction and is called **Vanishing Point** ($V$).
+
+All the vanishing point are on the **Vanishing Line (Horizon)** $l^\prime_\infty$, which is the image of the line at infinity $l_\infty$. It can be found from two vanishing points, $l^\prime_\infty = V_1 \times V_2$, and every other vanishing point is a linear combination of $V_1, V_2$ (so lies on it).
+
+![Vanishing points of the two directions of a rectangle and the vanishing line through them](assets/vanishing-points.drawio.svg)
+
+### Hierarchy of transformations
+
+It's possible to classify the projective transformations according to the invariants they preserve. The more invariants are preserved, the less degrees of freedom the transformation has.
+
+![Effect of each class of transformation on a square (dashed) and what it preserves](assets/transformation-hierarchy.drawio.svg)
+
+#### Isometry
+
+$$H_I = \begin{bmatrix} R_\perp & t \\ 0^T & 1 \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta & t_x \\ \sin\theta & \cos\theta & t_y \\ 0 & 0 & 1 \end{bmatrix}$$
+
+3 degrees of freedom:
+
+- translation $t$
+- rotation $\theta$.
+
+**Invariants**: lengths, distances, areas, shape, size, and relative positions.
+
+#### Similarity
+
+$$H_S = \begin{bmatrix} sR_\perp & t \\ 0^T & 1 \end{bmatrix} = \begin{bmatrix} s\cos\theta & -s\sin\theta & t_x \\ s\sin\theta & s\cos\theta & t_y \\ 0 & 0 & 1 \end{bmatrix}$$
+
+4 degrees of freedom:
+
+- translation $t$
+- rotation $\theta$
+- scale $s$.
+
+**Invariants**: ratios of lengths, angles, circular points $I, J$, shape but not size.
+
+#### Affinity
+
+$$H_A = \begin{bmatrix} A & t \\ 0^T & 1 \end{bmatrix} = \begin{bmatrix} a_{11} & a_{12} & t_x \\ a_{21} & a_{22} & t_y \\ 0 & 0 & 1 \end{bmatrix}$$
+
+6 degrees of freedom:
+
+- translation $t$
+- linear transformation $A$ any $2\times 2$ rank-2 matrix (rotation, scale, shear).
+
+**Invariants**: parallelism, ratio of lengths of parallel segments, ratio of areas, the line at infinity $l_\infty = (0,0,1)^T$.
+
+Angles are no longer preserved.
+
+#### Projectivity
+
+$$H = \begin{bmatrix} A & t \\ v^T & 1 \end{bmatrix} = \begin{bmatrix} a_{11} & a_{12} & t_x \\ a_{21} & a_{22} & t_y \\ v_1 & v_2 & 1 \end{bmatrix}$$
+
+8 degrees of freedom:
+
+- translation $t$
+- linear transformation $A$ any $2\times 2$ rank-2 matrix (rotation, scale, shear)
+- vector $v$ (breaks parallelism)
+
+**Invariants**: collinearity, incidence, order of contact (crossing, tangency, inflections), cross ratio.
+
+> The cross ratio is the ratio of two ratios:
+>
+> $$\text{Cr} = \frac{c - a}{c - b} \Big/ \frac{d - a}{d - b}$$
+
+## Rectification
+
+The image of a scene is homography of the scene, with 8 unknown degrees of freedom. **Rectification** is the process of finding a homography $H$ that maps the image back to the scene.
+
+The idea is to perform multiple rectifications, each one removing some of the unknowns or adding constraints.
+
+![Stratified rectification: first the vanishing line, then the circular points](assets/rectification.drawio.svg)
+
+### Affine rectification
+
+The vanishing line $l^\prime_\infty$ is the image of the line at infinity $l_\infty = (0,0,1)^T$. If we apply a mapping $H_{AR}$ that sends $l^\prime_\infty$ back to $l_\infty$, obtaining an affine image.
+
+1. Take two pairs of lines that are images of parallel lines, $\{l_1, l_2\}$ and $\{l_3, l_4\}$.
+2. Find the vanishing points as the intersection of those lines: $v_1 = l_1 \times l_2$, $v_2 = l_3 \times l_4$.
+3. Vanishing line: $l^\prime_\infty = v_1 \times v_2 = (a, b, c)^T$.
+4. Build $H_{AR}$ such that the vanishing line is mapped to the line at infinity $H_{AR}^{-T}l^\prime_\infty = l_\infty$, that requires the last row of $H_{AR}$ to be $l^{\prime T}_\infty$ (the other are free):
+
+$$H_{AR} = \begin{bmatrix} * & * & * \\ * & * & * \\ & l^{\prime T}_\infty \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ a & b & c \end{bmatrix}$$
+
+After this step we are in a affine space where parallel lines are really parallel.
+
+#### Affine geometric version
+
+Choose 4 points $A, B, C, D$ on two pairs of lines that should be parallel; find the homography with $A \to A$, $B \to B$, $C \to C$, $D \to D'$, where $D'$ makes the lines parallel.
+
+To avoid noise the parallel lines shouldn't be too close or too parallel to each other.
+
+### Shape reconstruction
+
+In a affine image, the circular points $I, J$ are mapped to $I^\prime , J^\prime$. The circular points are invariant under similarity transformations, so if we find a mapping $H_{SR}$ that sends $I^\prime , J^\prime$ back to $I, J$, we can recover the shape of the scene.
+
+Instead of using the abstract points $I^\prime , J^\prime$, we can use the dual conic $C^{*\prime}_\infty = I^\prime J^{\prime T} + J^\prime I^{\prime T}$ (the lines through $I^\prime $ or $J^\prime$), which carries the same information:
+
+$$C^*_\infty = H_{SR}\, C^{*\prime}_\infty\, H_{SR}^T \quad\Longleftrightarrow\quad C^{*\prime}_\infty = H_{SR}^{-1}\, C^*_\infty\, H_{SR}^{-T}, \qquad C^*_\infty = \text{diag}(1,1,0)$$
+
+Since $C^{*\prime}_\infty$ is symmetric, the equation can be solved with **SVD**:
+
+$$\text{SVD}(C^{*\prime}_\infty) = U \,\text{diag}(1,1,0) \, U^T \to H_{SR} = U^T$$
+
+With noise:
+
+$$C^{*\prime}_\infty = U \, \text{diag}(a,b,0) \, U^T \to H_{SR} = \begin{bmatrix} 1/\sqrt{a} & 0 & 0 \\ 0 & 1/\sqrt{b} & 0 \\ 0 & 0 & 1 \end{bmatrix} U^T$$
+
+It's possible to find $C^{*\prime}_\infty$ from the image using **geometric constraints**:
+
+#### a. Known angles between lines
+
+The angle between lines $l_1, l_2$ is the angle between their normals $[a_1, b_1]$ and $[a_2, b_2]$:
+
+$$\cos\theta = \frac{a_1a_2 + b_1b_2}{\sqrt{(a_1^2 + b_1^2)(a_2^2 + b_2^2)}} = \frac{l_1^T C^*_\infty l_2}{\sqrt{(l_1^T C^*_\infty l_1)(l_2^T C^*_\infty l_2)}}$$
+
+because $a_1a_2 + b_1b_2 = l_1^T\,\text{diag}(1,1,0)\,l_2$.
+
+From this equation we can see that:
+
+- A known angle gives a **non-linear** equation on $C^{*\prime}_\infty$.
+- Perpendicular lines ($\cos\theta = 0$) give a **linear** one: $l^{\prime T} C^{*\prime}_\infty\, m^\prime = 0$.
+
+The matrix $C^{*\prime}_\infty$ has 4 degrees of freedom, so we need:
+
+- 5 linear constraints (orthogonal pairs), as the singularity is a non-linear constraint
+- 2 linear constraints (orthogonal pairs) plus 2 from $l^\prime_\infty$ (which implies singularity)
+
+#### b. Known shapes: images of circles
+
+The images of coplanar circles are ellipses, all passing through $I^\prime $ and $J^\prime$.
+
+Two conics intersect in 4 points, so a third one is required to resolve the ambiguity: $\{I^\prime , J^\prime\} = C_1^\prime \cap C_2^\prime \cap C_3^\prime$.
+
+It is also possible to use circle that are not coplanar, but must be in a parallel plane to the one we want to rectify, as they share the same circular points.
+
+#### c. A circle and the vanishing line
+
+Given two pairs of parallel lines, we can find the vanishing line $l^\prime_\infty$.
+
+The circular points $I^\prime , J^\prime$ are the intersection of $l^\prime_\infty$ with any conic $C^\prime$ ($\{I^\prime , J^\prime\} = l^\prime_\infty \cap C^\prime$).
+
+#### d. Rigid planar motion
+
+A planar rigid displacement is a pure rotation around a centre $O$ with three degrees of freedom: $X_O, Y_O, \theta$.
+
+It is an isometry, and $I, J, O$ are invariant under the transformation that are are the eigenvectors of the homography $H$ ($He = \lambda e$).
+
+1. Estimate $H$ between the image before and after the displacement.
+2. Compute eigenvalues and eigenvectors that are proportional to $1, e^{i\theta}, e^{-i\theta}$.
+3. The real eigenvalue ($1$) gives $O'$. The two complex-conjugate ones give $I^\prime , J^\prime$, and their phase is the rotation angle $\theta$.
+4. $C^{*\prime}_\infty = I^\prime J^{\prime T} + J^\prime I^{\prime T}$, then SVD.
+
+#### e. Orthogonal lines
+
+If two lines are orthogonal in the scene, their images $l^\prime, m^\prime$ satisfy:
+
+$$l^{\prime T} C^{*\prime}_\infty m^\prime = l^{\prime T} \begin{bmatrix} GG^T & 0 \\ 0^T & 0 \end{bmatrix} m^\prime = 0$$
+
+As $GG^T$ is a $2\times2$ symmetric matrix, with 2 unknowns.
+
+$$l^{\prime T}_{1:2} GG^T m^\prime_{1:2} = 0$$
+
+$G$ can be found from its **Cholesky factorization** (or taking $G$ upper triangular). Then:
+
+$$H_{rect} = \begin{bmatrix} G & t \\ 0^T & 1 \end{bmatrix}^{-1}$$
+
+#### f. Geometric version
+
+Taking 2 pairs of orthogonal lines, $\{l_1, l_2\}$ and $\{m_1, m_2\}$, such as the intersection of the second pair is on the first pair. We can take four points $A, B, C, H$ such as: $A = l_1 \cap m_1$, $B = l_1 \cap m_2$, $C = l_1 \cap l_2$, $H = m_1 \cap m_2$.
+
+It's possible to find a homography $H$ that maps $A \to A$, $B \to B$, $C \to C^\prime$ such that the lines $l^\prime_1$ and $l^\prime_2$ are orthogonal.
+
+Than, move $H$ along $l_1$ to $H^\prime$ such that the lines $m^\prime_1$ and $m^\prime_2$ are orthogonal **without breaking the first pair**.
+
+The right position of $H^\prime$ is given by Euclid's theorem: triangle $ABH^\prime$ is orthogonal if $CH^\prime = \sqrt{AC\cdot CB}$.
+
+## 3D Geometry
+
+### 3D points
+
+A point $(X, Y, Z)$ is represented by any non-zero multiple of a 4-vector ($\mathbb{P}^3 = \mathbb{R}^4 \setminus \{(0,0,0,0)^T\}$):
+
+$$X = \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix}, \qquad X = \frac{x}{w}, Y = \frac{y}{w}, Z = \frac{z}{w}$$
+
+$w = 0$ gives the **points at infinity** $(x, y, z, 0)^T$.
+
+### Planes
+
+A plane $ax + by + cz + d = 0$ is the vector $\pi = (a, b, c, d)^T$.
+
+- $[a, b, c]$ is the normal direction
+- $\frac{-d}{\sqrt{a^2 + b^2 + c^2}}$ is the distance from the origin.
+- It has 3 degrees of freedom, the ratios $a : b : c : d$.
+
+In a 3D space, the plane is the dual of the point.
+
+The incidence relation between a point and a plane is:
+
+$$\pi^T X = X^T \pi = 0$$
+
+#### Plane at infinity
+
+The plane at infinity is the set of all points at infinity. It is represented by the vector:
+
+$$\pi_\infty = \lambda \begin{bmatrix} 0 \\ 0 \\ 0 \\ 1 \end{bmatrix}$$
+
+Each plane $\pi$ has it's own line at infinity $l_\infty(\pi)$, which is the intersection of $\pi$ with $\pi_\infty$, and its own circular points $I(\pi), J(\pi)$, which are the intersection of $\pi$ with the absolute conic $\Omega_\infty$.
+
+#### Parallel planes
+
+The set of all planes parallel to a given plane $\pi$ is obtained by adding a multiple of the plane at infinity:
+
+$$\pi' = \pi + \lambda\pi_\infty = (a, b, c, d + \lambda)^T$$
+
+Changing $d$ translates the plane along its normal.
+
+#### Intersection and joining
+
+The intersection of three, non parallel, planes $\pi_1, \pi_2, \pi_3$ is a point $X$ that satisfies the three equations $\pi_i^TX = 0$:
+
+$$X = \text{RNS} \begin{bmatrix} \pi_1^T \\ \pi_2^T \\ \pi_3^T \end{bmatrix}$$
+
+The dual of the intersection is the plane through three points $X_1, X_2, X_3$, which is the right null space of the matrix formed by stacking the three point vectors:
+
+$$\pi = \text{RNS} \begin{bmatrix} X_1^T \\ X_2^T \\ X_3^T \end{bmatrix}$$
+
+The plane is the set of all points $X$ that are linear combinations of the three points (the **span** of the three points):
+
+$$X = \text{span}\{X_1, X_2, X_3\} = \alpha X_1 + \beta X_2 + \gamma X_3 = \begin{bmatrix} X_1 & X_2 & X_3 \end{bmatrix} \begin{bmatrix} \alpha \\ \beta \\ \gamma \end{bmatrix} = M x$$
+
+### 3D lines
+
+In 3D space, lines are defined:
+
+- Intersection of two planes: $L = \pi_1 \cap \pi_2 = \text{RNS} \begin{bmatrix} \pi_1^T \\ \pi_2^T \end{bmatrix}$.
+- Span of two points: $L^* = \text{RNS} \begin{bmatrix} X_1^T \\ X_2^T \end{bmatrix}$.
+
+### Quadrics
+
+A quadric is the 3D analogue of a conic. A point $X$ is on a quadric $Q$ if it satisfies the quadratic equation:
+
+$$X^T Q X = 0$$
+
+where:
+
+- $Q$ is a $4\times4$ symmetric matrix, called the **quadric matrix** with 9 degrees of freedom.
+
+It can generate the following surfaces:
+
+- **Projectively equivalent to a sphere**: sphere, ellipsoid, hyperboloid of two sheets, paraboloid.
+- **Ruled quadrics**: hyperboloid of one sheet.
+- **Degenerate**:
+  - rank 1: repeated plane.
+  - rank 2: two planes.
+  - rank 3: cone.
+
+#### Plane–quadric intersection
+
+The intersection of a plane $X$ (in span formulation $X = Mx$) with a quadric $Q$ is a conic $C$:
+
+$$X^T Q X = x^T M^T Q M x = x^T C x = 0$$
+
+##### The absolute conic
+
+The intersection of a quadric with the plane at infinity $\pi_\infty$ (where $w = 0$) is a conic $\Omega_\infty$ (the **absolute conic**) without center or radius and is the same for all the spheres:
+
+$$x^2 + y^2 + z^2 = \begin{bmatrix} x & y & z \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{bmatrix} x & y & z \end{bmatrix} \Omega_\infty \begin{bmatrix} x \\ y \\ z \end{bmatrix} = 0$$
+
+### 3D cross ratio
+
+The cross ratio can be defined on different dimensional elements as each time it's possible to reduce the dimension by cutting with a hyperplane:
+
+- **1D**: 4 collinear points, perform cross ratio.
+- **2D**: 4 coplanar concurrent lines, cut with a line to get 4 collinear points.
+- **3D**: 4 coaxial planes (on same line), cut with a plane to get 4 concurrent lines.
+
+![4 concurrent lines cut by any line give 4 points with the same cross ratio](assets/cross-ratio.drawio.svg)
+
+## 3D transformation
+
+A 3D transformation is a **projective mapping** $h: \mathbb{P}^3 \to \mathbb{P}'^3$ is an invertible map that preserves collinearity.
+
+It's representable as $X^\prime = HX$ with $H$ an invertible $4\times4$ matrix with 15 degrees of freedom (can be scaled by $\lambda \neq 0$).
+
+An homography $H$ transforms 3D elements as follows:
+
+- Point: $X \to HX$
+- Plane: $\pi \to H^{-T}\pi$
+- Quadric: $Q \to H^{-T}QH^{-1}$
+- Dual Quadric: $Q^* \to HQ^*H^T$
+
+### Hierarchy of 3D transformations
+
+In all cases $H = \begin{bmatrix} A & t \\ v ^T & v \end{bmatrix}$ with different constraints.
+
+#### 3D Isometry
+
+Is equivalent to a rigid displacement in 3D space.
+
+$$H_I = \begin{bmatrix} R_\perp & t \\ 0 ^T & 1 \end{bmatrix}, \qquad R_\perp^{-1} = R_\perp^T$$
+
+It has 6 degrees of freedom:
+
+- 3 for translation (t)
+- 3 for rotation (Euler angles)
+
+**Invariants**: lengths, distances, areas, volume, shape, and size.
+
+#### 3D Similarity
+
+$$H_S = \begin{bmatrix} sR_\perp & t \\ 0 ^T & 1 \end{bmatrix}$$
+
+It has 7 degrees of freedom:
+
+- 3 for translation (t)
+- 3 for rotation (Euler angles)
+- 1 for scale (s)
+
+**Invariants**: ratios of lengths, angles, shape (not size), the absolute conic $\Omega_\infty$, and the absolute dual quadric $Q^*_\infty$.
+
+#### 3D Affinity
+
+$$H_A = \begin{bmatrix} A & t \\ 0 ^T & 1 \end{bmatrix}$$
+
+It has 11 degrees of freedom:
+
+- 3 for translation (t)
+- 9 for linear transformation (A) any $3\times 3$ rank-3 matrix (rotation, scale, shear).
+
+**Invariants**: parallelism (of planes), ratio of parallel lengths, ratio of areas, the plane at infinity $\pi_\infty$.
+
+#### 3D Projectivity
+
+$$H = \begin{bmatrix} A & t \\ v ^T & 1 \end{bmatrix}$$
+
+It has 15 degrees of freedom:
+
+- 3 for translation (t)
+- 9 for linear transformation (A) any $3\times 3$ rank-3 matrix (rotation, scale, shear)
+- 3 for vector v (breaks parallelism)
+
+**Invariants**: collinearity, incidence, order of contact (crossing, tangency, inflections), the 1D, 2D and 3D cross ratios.
+
+## Camera Calibration
+
+A camera perform a mapping from scene points (3D) to image points (2D):
+
+$$u = P X = \begin{bmatrix} M & m \end{bmatrix} \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix}$$
+
+where:
+
+- $u$ is the image point in homogeneous coordinates $(u, v, w)^T$,
+- $X$ is the 3D point in homogeneous coordinates $(x, y, z, w)^T$,
+- $P$ is a $3\times 4$ matrix called **camera projection matrix**:
+  - $M$ is a $3\times 3$ matrix
+  - $m$ is a $3\times 1$ vector
+
+This mapping is irreversible as the point $u$ loses the depth of the point $X$. From $u$ we can only recover the **viewing ray** such that $u = PX$ for all points $X$ on the ray.
+
+- through the camera centre $O$, $X^\prime = O + \lambda X$;
+- with direction $d = M^{-1} u$.
+
+All the parallel lines in the scene with direction $d$ meet at the point at infinity $(d, 0)^T$, whose image is the **vanishing point** $V = P(d, 0)^T = Md$.
+
+The ray of the vanishing point is parallel to $d$: $M^{-1} V = M^{-1} M d = d$.
+
+### Intrinsic parameters
+
+The intrinsic parameters are characterized by the **calibration matrix* $K$ and describe the internal geometry of the camera:
+
+- **Principal point**: Image coordinates are measured from a reference point $o = (0, 0)$ different from the camera centre $O$, introducing an offset $c = (u_0, v_0)$
+- **Focal length**: Image coordinates are in pixels with a size $k \times l$ (cm/pixel) that might have a ratio different from 1 (natural cameras have square pixels). This requires a scaling of the focal length $f$ by $k$ and $l$ ($f_x = f/k$, $f_y = f/l$).
+- **Skew factor**: The axes of the image plane might not be orthogonal, introducing a skew factor $s$ (usually 0).
+
+$$u = \begin{bmatrix} f_x & 0 & U_0 \\ 0 & f_y & V_0 \\ 0 & 0 & 1 \end{bmatrix}\begin{bmatrix} X \\ Y \\ Z \end{bmatrix} = K \begin{bmatrix} I & 0 \end{bmatrix} X_{cam}$$
+
+### Extrinsic parameters
+
+The extrinsic parameters are characterized by the pose of the camera:
+
+- **Rotation**: The camera frame is rotated with respect to the world frame, described by the matrix $R$.
+- **Translation**: The camera frame is translated with respect to the world frame, described by the vector $t$.
+
+$$X_{cam} = \begin{bmatrix} R & t \\ 0 ^T & 1 \end{bmatrix} X_w$$
+
+From which we can write the camera projection matrix as:
+
+$$P = K \begin{bmatrix} R & t \end{bmatrix}$$
+
+![Extrinsic parameters place the camera in the world, intrinsic parameters map the viewing ray to pixels](assets/camera-model.drawio.svg)
+
+### Angle between two viewing rays
+
+The angle between two rays $d_1$ and $d_2$ (where $d = (K R)^{-1} u = R^{-1}K^{-1} u$):
+
+$$\cos \theta = \frac{d_1^T d_2}{\sqrt{(d_1^T d_1) (d_2^T d_2)}} = \frac{u_1^T \omega u_2}{\sqrt{(u_1^T \omega u_1)(u_2^T \omega u_2)}}, \qquad \omega = (K K^T)^{-1} = K^{-T}K^{-1}$$
+
+It only depends on the intrinsic parameters $K$ and not on the extrinsic ones $R, t$.
+
+By taking the vanishing points $v_i = KR d_i$ of two directions $d_1, d_2$, we can write the angle between them as:
+
+$$\cos \theta = \frac{v_1^T \omega v_2}{\sqrt{(v_1^T \omega v_1)(v_2^T \omega v_2)}}$$
+
+- If the direction are orthogonal, $\cos \theta = 0$ and we have a **linear** constraint on $\omega$: $v_1^T \omega v_2 = 0$.
+
+$\omega$ is the **image of the absolute conic** (IAC), a symmetric $3\times 3$ matrix, obtained from the absolute conic $\Omega_\infty$ by the homography $H = KR$:
+
+$$\Omega' = H^{-T}\Omega_\infty H^{-1} = (\underbrace{KR}_{M})^{-T}(\underbrace{KR}_{M})^{-1} = K^{-T}RR^{T}K^{-1} = K^{-T}K^{-1} = (K K^T)^{-1} = \omega$$
+
+It's possible to find $K$ from $\omega$ using **Cholesky factorization** ($P = [M | m]$).
+
+### Plane to Image Homography
+
+Taking a plane $\pi$ in the scene (with axis $r_{\pi1}, r_{\pi2}$ and origin $o_\pi$) and the camera projection matrix $P$, the mapping from the plane to the image is a homography:
+
+$$u = \underbrace{K\begin{bmatrix} r_{\pi1} & r_{\pi2} & o_\pi \end{bmatrix}}_{H} x_\pi$$
+
+Special cases:
+
+- **Plane at infinity**: $H = KR$ ($v_d = KRd$, $d = (KR)^{-1} v_d $).
+- **Plane parallel to the image plane**: $H = K\begin{bmatrix} R_2 & o_{xy} \\ 0 ^T & 1 \end{bmatrix}$
+
+The vectors $K^{-1}h_1$ and $K^{-1}h_2$ are orthogonal and of equal norm:
+
+$$\begin{cases} h_1^T \omega h_2 = 0 \\ h_1^T \omega h_1 - h_2^T \omega h_2 = 0 \end{cases}$$
+
+The homography $H$ can be estimated using the **Zhang method**, which uses three or more images of a known planar shape (e.g. a checkerboard) to find the camera calibration matrix $K$.
+
+### Calibration methods
+
+**known plane $\pi$ and camera centre $O$**:
+
+- Estimate $H$ (plane to image) from the known points.
+- $M_o^{-1} = \begin{bmatrix} 1 & 0 & -x_o \\ 0 & 1 & -y_o \\ 0 & 0 & -z_o \end{bmatrix}$ is the matrix that transforms point $x$ on the plane to a ray $d = M_o^{-1} x$ through the camera centre $O$.
+- $M^{-1} = M_o^{-1} H^{-1}$ is the matrix that transforms point $u$ in the image to a ray $d = M^{-1} u$.
+- QR-decompose $M^{-1} = R^{-1}K^{-1}$ to get $K$ and $R$.
+
+**Rectified planar face and orthogonal vanishing points**:
+
+- $\omega = \begin{bmatrix} a^2 & 0 & -u_o a^2 \\ * & 1 & -v_o \\ * & * & f_y^2 + a^2 u_o^2 + v_o^2 \end{bmatrix}$ has 4 unknowns ($a, f_y, u_o, v_o$), with skew null.
+- For the Zhang constraints: $h_1^T \omega h_2 = 0 \,$ and $\, h_1^T \omega h_1 - h_2^T \omega h_2 = 0$.
+- For the orthogonal vanishing points $v_1, v_2$: $v_i^T \omega v = 0$ and $l_\infty^\prime = v_1 \times v_2 = \omega v$.
+- $K$ can be found from $\omega$ using Cholesky factorization.
+
+### Localization
+
+**Localization** is the process of finding the pose of a known object in the scene, given its image and the camera calibration.
+
+#### Planar shape
+
+Given the image $u$ of a known planar shape with known coordinates $x_\pi$ in the plane frame, it is possible to:
+
+- Estimate the homography $H$ from the plane to the image by DLT from the known points.
+
+Localize a known planar shape from a calibrated image: find the pose $R, o $ of the plane relative to the camera.
+
+1. Estimate $H$ (plane to image) by DLT from the known points.
+2. $\begin{bmatrix} r_1 & r_2 & o_\pi\end{bmatrix} = K^{-1}H$ (up to scale, fixed by $\|r_1\| = \|r_2\| = 1$), and $r_3 = r_1\times r_2$.
+
+#### Non-planar points
+
+Given the images $u_i$ of $n$ points with known 3D coordinates $ X_i$ in the world frame ($P X_i = u_i$), it is possible to find the pose $R, t$:
+
+- if the camera is calibrated, $[R t] X_i = K^{-1} u_i$ (PnP problem)
+- if the camera is uncalibrated, $P X_i = u_i$ (DLT problem)

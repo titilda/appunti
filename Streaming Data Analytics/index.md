@@ -1,0 +1,196 @@
+---
+title: "Streaming Data Analytics"
+author:
+- "Andrea Lunghi"
+---
+
+## Streaming Architectures
+
+Instead of collecting data in a repository to analyze it later, it's possible to process data in real-time as it flows through the system, returning results on time.
+
+### Publish-Subscribe Systems
+
+An **event-based system** decouples producers and consumers by using events as the primary means of communication. In a publish-subscribe model, producers write events to an **event store** or broker once, and consumers read them asynchronously.
+
+- **Content-based systems:** Subscribers declare filters over message attributes, and routing depends on event content rather than fixed channels (e.g. `what=fire* & where=*`).
+- **Topic-based systems:** Publishers send events to named topics, and subscribers receive messages from subscribed topics (e.g. `Temperature`, `moisture`).
+
+It is possible to add a logic layer on top of a pub-sub system to process events and produce new ones. This is the **event processing** paradigm, and can be used to perform pattern detection, correlation, and aggregation over streams of events (e.g., raising composite event $C$ when $A \rightarrow B$).
+
+### Data Stream Management Systems (DSMS)
+
+A **Data Stream Management System (DSMS)** treats data streams as unbounded sequences of time-varying elements where recent items reflect the current state of a system.
+
+Unlike traditional databases, which store persistent data and run one-time queries, a DSMS executes **persistent queries** over **transient data**, emitting an output stream.
+
+Queries in a DSMS typically connect **sources**, **operators**, and **sinks** in a Directed Acyclic Graph (DAG). An input stream enters via a **Stream-to-Relation (S2R)** operator, is transformed by **Relation-to-Relation (R2R)** operators (selection $\sigma$, projection $\pi$, join $\bowtie$, aggregation, grouping), and exits via a **Relation-to-Stream (R2S)** operator.
+
+#### Operator Feasibility
+
+The operation are usually performed in a incremental way using a limited **mutable state** is maintained to store intermediate results, and the value is updated as new events arrive.
+
+The feasibility of an operator depends on whether it can be computed in a single pass over the stream with finite state, or if it requires unbounded state or multiple passes.
+
+- **Exact in single pass with finite state:** Filters, mappings, grouping, `count`, `sum`, `min`, `max`, `avg`, and variance/standard deviation.
+- **Approximate in streaming:** Order statistics and summaries such as median, quantiles/percentiles, mode, entropy, skewness, kurtosis, covariance, and correlation.
+- **Unbounded state/pass impossible:** Exact total ordering and exact `distinct` over an unbounded stream require unbounded state or multiple passes, though they become tractable over bounded windows.
+
+### Time Models
+
+How time is modeled determines both what queries can express and how much state or latency they require.
+
+- **Stream-only (order-based) time model:** Relies on arrival sequence rather than timestamps, supporting ordering queries ("first," "last," "before") with low latency and lower expressiveness.
+- **Absolute time model:** Associates events with timestamps so queries can reason about elapsed time and durations, with moderate expressiveness and latency.
+- **Interval-based time model:** Represents occurrences as spans with start and end bounds, offering high expressiveness at higher cost/latency.
+
+The time can be represented using two different clocks:
+
+- **Logic clock:** use an absolute time model to order events by their timestamps.
+- **Physical clock:** use a stream-only time model to order events by their arrival sequence.
+
+#### Windows
+
+A **window** is a finite view over an unbounded stream, which can be defined by time or event count. Windows are used to limit the amount of data retained for processing. There are three main types of windows:
+
+- **Tumbling window:** Contiguous, non-overlapping windows defined by a fixed size (time duration or event count).
+- **Hopping window:** Windows of fixed size advancing by a fixed stride/interval, which may overlap (when stride is smaller than size) or leave gaps.
+- **Session window:** Windows that group events based on activity, where a new window starts with the first event and it remains open until a period of inactivity (gap) is detected.
+
+## Event Processing Language (EPL)
+
+**EPL** is a SQL-like continuous query language designed for high throughput and low latency that scales vertically.
+
+### Core Syntax
+
+Event types are declared with a schema before writing statements:
+
+```epl
+create schema schema_name [as] (
+  attribute_name attribute_type [, attribute_name attribute_type ...]
+) [inherits inherited_event_type [, ...]];
+
+```
+
+Then, the persistent query is written as a `select` statement as:
+
+```epl
+[insert into insert_table_name]
+select select_list
+from stream_def [as alias_name] [, stream_def [as alias_name] ...]
+[where search_conditions]
+[group by grouping_expression_list]
+[having grouping_search_conditions]
+[output [all | first | last | snapshot] every output_rate [seconds | events]]
+[order by order_by_expression_list]
+[limit num_rows];
+
+```
+
+Predicates can appear in a `where` clause (SQL style, where events enter the query and are filtered) or inline on the stream name (event-based style, filtering before triggering query execution).
+
+### Window Clauses
+
+EPL provides four basic window views:
+
+| Window Type | EPL Syntax | Behavior |
+| --- | --- | --- |
+| Logical sliding | `#time(time_period)` | Covers the past `time_period`. |
+| Logical tumbling | `#time_batch(time_period [, reference_point] [, flow_control])` | Batches events and emits every `time_period`. |
+| Physical sliding | `#length(size)` | Covers the last `size` events. |
+| Physical tumbling | `#length_batch(size)` | Batches events until `size` events arrive, then emits. |
+
+and are used in the `from` clause to define the retention of events for processing.
+
+The `output ... every` clause defines the **reporting policy** for how often results are emitted, with four modes:
+
+- `first`: Emits the first result at the output boundary, discarding intermediate results.
+- `last`: Emits the latest result at the output boundary, discarding intermediate results.
+- `all`: It suppose that the listener is stateful and emits all the results since the last output.
+- `snapshot`: It suppose that the listener is stateless and emits the current window/state snapshot.
+
+```epl
+create schema TemperatureSensorEvent (sensor string, temperature double);
+
+select sensor, avg(temperature) as avgTemp
+from TemperatureSensorEvent#time(10 seconds)
+group by sensor
+output last every 5 seconds;
+```
+
+### Named Windows and Tables
+
+Inline windows are private to a single statement and disappear with it. A **named window** (`create window ...`) is shared state that other statements can populate via `insert into`, read via `select`, or prune via `on <Event> delete from <Window>`.
+
+A **context** (`create context ... initiated by ... terminated by ...`) is a persistent query construct that keep events in memory until a termination condition is met. It allows to detect unserved events.
+
+```epl
+create context CallLife
+  initiated by NewCall as n
+  terminated by DoorOpened(floor = n.floor, servedDir = n.dir);
+
+context CallLife
+insert into Starved
+select context.n.floor as floor, context.n.dir as dir
+from pattern [timer:interval(45 sec)];
+```
+
+A **table** is a stateful view over a stream that retains events. It can be created in three ways:
+
+- `create table`: A table is created with a schema and can be populated via `insert into` or `select ... insert into`.
+- `unique`: A table is created with a schema and a key expression, retaining only the latest event per key.
+- `keep all`: A table is created with a schema and retains all events, but can be pruned via `on <Event> delete from <Table>`.
+
+### Pattern Matching
+
+EPL models patterns as **machine**, where there is a start place, one edge per operand, and on accepting place.
+
+A partial match is represented by **tokens** that at each event can either advance to the next state or terminate and emit.
+
+- **Sequence (`->`):** Matches when the right sub-expression occurs after the left one.
+- **Repetition & termination (`every`, `every-distinct`, `[num]`, `until`):** Control instance creation, repetition counts, and termination conditions.
+- **Guards (`timer:within`, `timer:withinmax`, `while`):** Constrain time windows or continuation conditions and terminate pending instances when violated.
+- **Logical combinators (`and`, `or`, `not`):** Express conjunction, disjunction, and absence/negation within pattern sub-expressions.
+
+The order of evaluation of the patterns is:
+
+1. **guards**: `where timer:within`, `while`
+2. **unary**: `every`, `not`, `every-distinct`
+3. **repeat**: `[num]`, `until`
+4. **and**
+5. **or**
+6. **followed-by**: `->`
+
+```epl
+insert into FireEvent
+select s.sensor as sensor, s.smoke as smoke, t.temperature as temperature
+from pattern [
+  every (
+    s = SmokeSensorEvent(smoke=true) ->
+    t = TemperatureSensorEvent(temperature > 50, sensor = s.sensor)
+  )
+];
+
+```
+
+![FireEvent pattern automaton](assets/fire-pattern.drawio.svg)
+
+### Streaming Joins
+
+Unlike joins over static SQL tables, streaming joins correlate flowing events across time windows or stateful views. Once an event arrives, it is matched against the other side of the join, and if a match is found, a result is emitted. There are three types of streaming joins:
+
+- **Stream-to-stream:** Joins two streams, retaining events in a window for matching.
+- **Table-to-table:** Joins two tables, retaining the latest event per key for matching.
+- **Stream-to-table:** Joins a stream with a table, uses the `unidirectional` keyword to mark the stream as the active trigger for join evaluation, while the table acts as a passive lookup state.
+
+There are three types of joins:
+
+- **Inner join:** Emits a result only when both sides match.
+- **Left outer join:** Emits a result when the left side matches. If the right side does not match, it emits a row with `null` values for the right side.
+- **Right outer join:** Emits a result when the right side matches. If the left side does not match, it emits a row with `null` values for the left side.
+
+```epl
+select *
+from HallCall#time(9 sec) as h
+inner join DoorOpened#time(9 sec) as d
+  on h.floor = d.floor and h.dir = d.servedDir;
+```
