@@ -361,3 +361,40 @@ MF_MSE uses the *Missing at Random (MAR)* assumption.
 **BiasedMF** adds learned global $\mu \in \mathbb{R}$, user $b_u \in \mathbb{R}^{|U|}$, and item bias terms $b_i \in \mathbb{R}^{|I|}$ to the predicted rating:
 
 $$\tilde{r}_{ui} = \mu + b_u + b_i + \sum_k x_{uk} \cdot y_{ki}$$
+
+### Implicit Alternating Least Squares (iALS)
+
+**Implicit Alternating Least Squares (iALS)** is a matrix factorization model that uses the *missing as negative (MAN)* assumption to handle implicit feedback datasets. As $R$ is mostly sparse, iALS introduce a confidence weight $c_{ui}$ to penalize missing interactions less than observed ones:
+
+$$c_{ui} = 1 + \alpha r_{ui}$$
+
+where:
+
+- $\alpha$ is a hyperparameter that controls the penalty strength.
+
+The interaction is modeled as a binary preference $p_{ui}$:
+$$p_{ui} = \begin{cases} 1 & \text{if } r_{ui} > 0 \\ 0 & \text{if } r_{ui} = 0 \end{cases}$$
+
+The objective is to minimize:
+
+$$X^*, Y^* = \argmin_{X, Y} \sum_{u, i \in R} c_{ui}(p_{ui} - \tilde{p}_{ui})^2 + \lambda_x |X|_F^2 + \lambda_y |Y|_F^2$$
+
+The **Alternating Least Squares (ALS)** initializes $X$ and $Y$ randomly and alternates between fixing $X$ to solve for $Y$ analytically and fixing $Y$ to solve for $X$ analytically until convergence (without L1 regularization).
+
+The update rule for user $u$ is derived by setting the gradient of the objective function with respect to $x_u$ to zero:
+
+$$x_u = (Y C_u Y^T + \lambda_x I)^{-1} Y C_u p_u$$
+
+Computing $Y C_u Y^T$ can be decomposed into a precomputable term $Y Y^T$ and a sparse term $Y(C_u - I)Y^T$:
+
+$$Y C_u Y^T = Y Y^T + Y(C_u - I)Y^T$$
+
+### AsymmetricSVD
+
+Standard MF models like BiasedMF and iALS are **transductive** for new users and items. **AsymmetricSVD** is an **inductive** matrix factorization model that defines user embeddings as a function of their interaction profile $X = R \cdot Z$ ($Z \in \mathbb{R}^{|I| \times K}$), allowing predictions for new users without retraining.
+
+The prediction is computed as:
+
+$$\tilde{R} = R \cdot Z \cdot Y = R \cdot S$$
+
+where $S = ZY$ is generally non-symmetric, hence the name *"asymmetric"*.
