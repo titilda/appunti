@@ -329,3 +329,35 @@ $$s_{*i} \leftarrow s_{*i} - l \frac{\partial E(S)}{\partial s_{*i}}$$
 where:
 
 - $l$ is the learning rate
+
+## Matrix Factorization
+
+**Matrix Factorization (MF)** is a latent factor method for collaborative filtering where each user $u$ and item $i$ is represented by a low-dimensional vector of $K$ latent features (embeddings). Unlike explicit content attributes, latent factors are learned from interaction data and have no interpretability.
+
+A low amount of latent factors $K$ reduce personalization and bias toward popular items, while a high $K$ risks overfitting and poor scalability on large datasets.
+
+The user $u$ embeddings $\vec{x}_u$ represent the user's preferences, while the item $i$ embeddings $\vec{y}_{*i}$ represent the item's characteristics. The predicted rating $\tilde{r}_{ui}$ is computed as the dot product of their latent vectors:
+
+$$\tilde{r}_{ui} = \sum_k x_{uk} \cdot y_{ki} = \vec{x}_u \cdot \vec{y}_{*i}$$
+
+In matrix form, $X \in \mathbb{R}^{|U| \times K}$ contains all user embeddings and $Y \in \mathbb{R}^{K \times |I|}$ contains all item embeddings, so the predicted rating matrix is $\tilde{R} = X \cdot Y$.
+
+### MF-MSE
+
+**MF-MSE** is a basic matrix factorization model that minimizes the mean squared error with L2 normalization between predicted and observed ratings:
+
+$$E(X, Y) = |R - XY|_{R^+}^2 + \lambda_x |X|_F^2 + \lambda_y |Y|_F^2$$
+
+Then the optimazation is performed with gradient descent on the user and item embeddings $X$ and $Y$:
+
+$$\frac{\partial E(X, Y)}{\partial x_u} = -2(r_{ui} - x_u y_{i*}) y_{i*}^T + 2\lambda_x x_u \quad\frac{\partial E(X, Y)}{\partial y_{i*}} = -2(r_{ui} - x_u y_{i*}) x_u^T + 2\lambda_y y_{i*}$$
+
+$$x_u \leftarrow x_u - l \frac{\partial E(X, Y)}{\partial x_u}, \qquad y_{i*} \leftarrow y_{i*} - l \frac{\partial E(X, Y)}{\partial y_{i*}}$$
+
+MF_MSE uses the *Missing at Random (MAR)* assumption.
+
+### BiasedMF
+
+**BiasedMF** adds learned global $\mu \in \mathbb{R}$, user $b_u \in \mathbb{R}^{|U|}$, and item bias terms $b_i \in \mathbb{R}^{|I|}$ to the predicted rating:
+
+$$\tilde{r}_{ui} = \mu + b_u + b_i + \sum_k x_{uk} \cdot y_{ki}$$
