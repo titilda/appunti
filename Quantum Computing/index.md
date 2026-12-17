@@ -6,6 +6,8 @@ banners:
   stub: true
 ---
 
+<!-- TODO: rewatch all lectures, integrate notes (esp. with proofs and stuff not introduced in slides) -->
+
 # Basics
 
 In order to fully understand this document, the basics of quantum physics and dirac notation are required. A really quick overview is given. See [Quantum Physics](/Quantum%20Physics/index.html) for more details.
@@ -217,15 +219,123 @@ A set of quantum gates is said to be **universal** if an arbitrarily complex qua
 
 A state is said to be **entangled** if it cannot be written as the tensor product of two or more other states (opposite of **separable states**). The number of possible separable states is negligible compared to the total number of possible quantum states.
 
-An example of entangled states are the **Bell states** $\Phi^+, \Phi^-, \Psi^+, \Psi*-$ where
+An example of entangled states are the **Bell states** $\Phi^+, \Phi^-, \Psi^+, \Psi^-$ where
 
 $$
 |\Phi^+\rangle = \frac{|00\rangle + |11\rangle}{\sqrt{2}} \qquad |\Phi^-\rangle = \frac{|00\rangle - |11\rangle}{\sqrt{2}} \\
 |\Psi^+\rangle = \frac{|01\rangle + |10\rangle}{\sqrt{2}} \qquad |\Psi^-\rangle = \frac{|01\rangle - |10\rangle}{\sqrt{2}} 
 $$
 
+Bell states are the maximally entangled 2-qubit states.
+
 While superposition is basis dependent, entanglement is NOT.
 
 Measurement brings the quantum state back to a separable state, therefore measurements destroy entanglement. This means that a measurement may affect more than one qubit.
+
+Consider a generic $n \times n$ gate $U$. It can be described by $n^2$ complex parameters or $2n^2$ real ones. A gate is always unitary, therefore we must impose $U^HU = I$, which is equivalent to impose that both
+
+- $\langle u_j | u_j \rangle = 1 \forall j \in 1, \dots, n$: gives $n$ constrints
+- $\langle u_i | u_j \rangle = 0 \forall i, j \in 1, \dots, n, i \ne j$: both real and imaginary parts should be zero, therefore we get $2 {n \choose 2} = n(n-1)$ constraints
+
+The total number of constraints is therefore $n + n(n-1) = n^2$. It follows that there are $2n^2 - n^2 = n^2$ degrees of freedom in an $n \times n$ gate.
+
+A multi-qubit gate is said to be **entangling** if it cannot be expressed as the tensor product of multiple smaller gates.
+
+Since an $n$-qubit gate is a $2^n \times 2^n$ matrix, which has $(2^n)^2 = 2^{2n}$ degrees of freedom, a $2$-qubit gate is a $4 \times 4$ matrix with $16$ degrees of freedom. Two $1$-qubit gates have 4 degrees of freedom each, therefore the gate coming out from their tensor product will have a total of $8$ degrees of freedom. This mismatch (8 vs. 16) tells us that there are infinitely many more entangling gates than non-entangling ones.
+
+## Clifford gates
+
+Let $P$ and $P'$ be Pauli gates and $U$ be a generic gate, then $U$ is called **Clifford gate** if the it holds that
+
+$$
+U^H P U = P'
+$$
+
+The Hadamard gate and the CNOT gate are examples of Clifford gates.
+
+_In practice_, Clifford gates are special gates that maps Pauli gates into other Pauli gates. Clifford gates are important because they can be efficiently simulated on a conventional processor.
+
+## Universal set of quantum gates
+
+We define a **universal set of quantum gates** as a finite set of gates that can approximate any quantum circuit to arbitrary accuracy. It can be demonstrated that a universal set requires at least one non-Clifford gate.
+
+<!-- TODO: universal set examples 04v6:50 -->
+
+<!-- TODO: why we talking about error correction without introdictuion??? -->
+Fault tolerant non-Clifford gates are difficult to implement: they cannot be applied transversally to single qubits, and requires techniques such as **state injection** and **distillation**.
+
+**Transversally** in the previous sentence means that the same gate is applied to many qubits in parallel: assuming a logical qubit is encoded into $n$ physical qubits, a transversal gate is defined as
+
+$$
+U_L = U^{\otimes n}
+$$
+
+Only Clifford gates support transversal application: transversally applicated non-Clifford gates either translates to _undefined behavior_ (meaning that whatever happens does not resembles what the gate wants to apply) or breakage of the rror correcting structure.
+
+The universal set that is typically implemented on real quantum machines consists of $R_x(\theta)$, $R_y(\theta)$, $R_z(\theta)$ and CNOT.
+
+When working with logical qubits with error correction, usually, a different set is udes: H, S, CNOT and T.
+
+# Limits of quantum information
+
+Quantum computers are described by the media as wonder machines able to compute everything in matter of small time frames.
+
+## No cloning theorem
+
+Assume we could clone the state of one qubit into another: then _to be continued_.
+
+::: {.collapsible title="Proof"}
+Assume we have two qubits, $|x\rangle$ and $|0\rangle$ and that we want to copy the first into the second.
+
+This measn that we need a cloning operator $U$ such that $U(|x\rangle |0\rangle) = |x\rangle |x\rangle$. It follows that also $U(|y\rangle |0\rangle) = |y\rangle |y\rangle$ for another arbitrary qubit $|y\rangle$.
+
+If the previous equations are true, then also the product of the left sides should be equal to the product of the right sides:
+
+$$
+U(|x\rangle |0\rangle) \cdot U(|y\rangle |0\rangle) = \langle 0| \langle x| U^H U | 0\rangle |y\rangle = \langle 0| \langle x| y \rangle 0 \rangle = \langle 0|0 \rangle \langle x|y \rangle = \langle x|y \rangle
+$$
+
+$$
+|x\rangle |x\rangle \cdot |y\rangle |y\rangle = \langle x| \langle x|y \rangle |y \rangle = \langle x|y \rangle^2
+$$
+
+This would imply that $\langle x|y \rangle = \langle x|y \rangle^2$, which, in general, does not hold (only works with $x = y$).
+:::
+
+::: {.callout .callout-note title="CNOT informal notation"}
+The CNOT informal notation ($CNOT|v_A\rangle |v_B\rangle = |v_A\rangle |v_A \oplus v_B\rangle$) only works when both $|v_A\rangle$ and $|v_B\rangle$ are basis state, otherwise we could write
+
+$$
+CNOT|v_A\rangle |0\rangle = |v_A\rangle |v_A \oplus 0\rangle = |v_A\rangle |v_A\rangle
+$$
+
+effectively cloning a superposed state, in contradiction with the no-cloning principle.
+
+_But we try to do that anyway!_
+
+Let $|v_A\rangle = a_0 |0\rangle + a_1 |1\rangle$ and $|v_B\rangle = |0\rangle$.
+
+We compute
+
+$$
+CNOT |v_A\rangle |v_B\rangle = CNOT \left( a_0 |00\rangle + a_1 |10\rangle \right) = a_0 |00\rangle + a_1 |11\rangle
+$$
+
+Therefore, to check that we have really copied the superposition $|v_A\rangle$ into $|v_B\rangle$, we check that
+
+$$  
+\begin{align*}
+  a_0 |00\rangle + a_1 |11\rangle &= |v_A\rangle |v_A\rangle \\
+  &= a_0^2 |00\rangle + a_0 a_1 |01\rangle + a_0 a_1 |10\rangle + a_1^2 |11\rangle
+\end{align*}
+$$
+
+which only holds for $|v_A\rangle \in \{|0\rangle, |1\rangle\}$
+:::
+
+## No-deleting principle
+
+<!-- TODO: 4.5v2:7 -->
+<!-- In che senso "delete one of two copies of a qubit"? Nel senso che non esiste un operatore che manda allo stesso risultato due qubit diversi? -->
 
 _To be continued_
