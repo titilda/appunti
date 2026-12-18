@@ -56,6 +56,17 @@ A **window** is a finite view over an unbounded stream, which can be defined by 
 - **Hopping window:** Windows of fixed size advancing by a fixed stride/interval, which may overlap (when stride is smaller than size) or leave gaps.
 - **Session window:** Windows that group events based on activity, where a new window starts with the first event and it remains open until a period of inactivity (gap) is detected.
 
+### Performance Metrics
+
+The performance of a streaming system is measured by:
+
+- **Latency:** The time taken for a single operation to complete.
+- **Throughput:** The rate at which operations occur.
+
+To increase the throughput of a streaming system, it's possible to increase the processing speed (vertical scaling), add parallel processing (horizontal scaling).
+
+A way to increase the amount of data sent per message is to use binary encoding or compression.
+
 ## Event Processing Language (EPL)
 
 **EPL** is a SQL-like continuous query language designed for high throughput and low latency that scales vertically.
@@ -194,3 +205,19 @@ from HallCall#time(9 sec) as h
 inner join DoorOpened#time(9 sec) as d
   on h.floor = d.floor and h.dir = d.servedDir;
 ```
+
+## Apache Kafka
+
+**Apache Kafka** is a distributed, horizontally scalable topic-based event system. Producers connect to the cluster and write events to topics, while consumers read from topics independently and at their own pace.
+
+Each message consists of a **key**, **value**, the topic is implicitly defined by the producer. The topic is divided into **partitions**, which are handled by different **brokers** in the cluster. The hash of the key determines which partition the message is written to, and messages with the same key are guaranteed to be ordered within a partition. If the key is `null`, the partition is chosen randomly per batch. The messages to the consumers also contains **metadata** such as the timestamp, the partition, and the offset.
+
+Each partition is an append-only log of messages, where each message has a unique **offset**. The offset is used by consumers to track their position in the log and read messages independently.
+
+The log can be configured to retain messages for a certain period of time or until a certain size is reached. Old messages can be deleted or compacted to retain only the latest value for each key.
+
+A partition can be replicated across multiple brokers for durability, with one broker acting as the **leader** and the others as **followers**. Producers can configure the level of durability they require by setting the `acks` parameter (`0` (no wait), `1` (leader local log write), or `all` (all in-sync replicas)).
+
+Multiple consumers can form a **consumer group** over a topic so each partition in the group is assigned to one consumer at a time, enabling parallel consumption.
+
+Producers can buffer messages until a batch is full (`batch.size`) or a timer expires(`linger.ms`) and send all the buffered messages.
