@@ -278,9 +278,11 @@ When working with logical qubits with error correction, usually, a different set
 
 # Limits of quantum information
 
-Quantum computers are described by the media as wonder machines able to compute everything in matter of small time frames.
+Quantum computers are described by the media as wonder machines able to compute everything in matter of small time frames. They are not ungodly-powerful machines that can perform the impossible: they still have some limitations, which we will cover in this section.
 
-## No cloning theorem
+## No cloning principle
+
+The **no-cloning** principle states that it is impossible to clone one qubit into another.
 
 Assume we could clone the state of one qubit into another: then _to be continued_.
 
@@ -337,5 +339,102 @@ which only holds for $|v_A\rangle \in \{|0\rangle, |1\rangle\}$
 
 <!-- TODO: 4.5v2:7 -->
 <!-- In che senso "delete one of two copies of a qubit"? Nel senso che non esiste un operatore che manda allo stesso risultato due qubit diversi? -->
+
+The **no-deleting** principle states that there is no operator that resets arbitrary qubits to a fixed state.
+
+::: {.collapsible title="Proof"}
+Assume that a deleting operator $U$ exists, therefore it would hold that $U|x\rangle = |0\rangle$ and $U|y\rangle = |0\rangle$. If those equations were true, the inner product of the LHSs would be equal to the inner product of the RHSs:
+
+$$
+\begin{align*}
+  \langle x| U^H U |y \rangle &= \langle 0|0 \rangle \\
+  \langle x|y \rangle = 1
+\end{align*}
+$$
+
+which does not hold in general (but only if $x = y).
+:::
+
+::: {.collapsible title="Deleting?"}
+_You may have issues understanding what "deleting" means here. I had too. What we are seeing here is the stuff taught us, not the "exact" no-deleting principle. For the sake of completeness, here we go briefly over the exact one._
+
+The no-deleting principle (_exact_ edition) is the time-inverse equivalent of the no cloning theorem. It states that, given two copies of an unknown qubit, it is not possible to find an operator that deletes (_uncopies_) one of them, i.e. $\lnot \exists U \forall |\psi\rangle : U |\psi\rangle |\psi\rangle = |\psi\rangle |0\rangle$.
+
+_The [Wikipedia Page](https://en.wikipedia.org/wiki/No-deleting_theorem) goes even more in depth, with ancilla states, quantum leftovers et similia._
+:::
+
+::: {.callout .callout-note title="Remark"}
+The _juice_ is: in quantum world, you cannot create or destroy information. Most you can do is to import/export it into/outside the system.
+:::
+
+## No-signaling principle
+
+The **no-signaling** principle states that, given a pair of entangled qubits, it is impossible to determine whether someone has measured one of the qubits, only observing the other.
+
+_To be continued_
+
+<!-- TODO: 4.5v2:8 -->
+
+## Einstein-Podolsky-Rosen paradox
+
+The **EPR** paradox states that the instantaneous collapse of a superposition of a pair of entangled qubits would violate the "no information can travel fater than light" principle.
+
+In reality, the two observer measuring the qubits cannot know if their measurement is happening _after_ the other observer has performed it. This informationc an only travel at no more than light speed, therefore no usable information is transmitted. Both observers observe randomness, even though their observation are correlated (correlation check needs information exchange). Remember that quantum correlation depends ont he basis used to perform the observation.
+
+_Reality is plotting against faster-than-light communication. This seems to be a structural limitation of our universe._
+
+# Quantum fidelity
+
+Ideal quantum computers are, as the name implies, perfect. Unfortunately, ideal quantum comptuters cannot exist. Two re the main sources of noise, preventing us to get to ideal quantum computers: gate infidelity and decoherence. Those two noise sources limit the depth of quantum algorithms.
+
+**Gate infidelity** refers tot the fact that the physical implementations of gates do not precisely correspond to the logical version (this is particularly relevant with multi-qubit gates).
+
+**Decoherence** is the phenomenon that consists in qubits gradually losing their quantum properties over time.
+
+Decoherence is split into **dephasing** (phase becomes randomized) and **amplitude damping** (quantum equivalence of bit-flips).
+
+In general, decoherence effects can be represented as a gate that modifies the state of a qubit. An error operator $E$ can always be decomposed into $I$, $X$, $Z$ and $Y$ components or into a combination of bit-flips and phase errors <!-- TODO: proof, 5:5 -->
+
+The output of ideal quantum computers ($|y_I\rangle = U_I |x\rangle$) can be different (and usually is) from the output of a physical quantum computer ($|y_P\rangle = U_P |x\rangle$). The **fidelity** of the physical gate $U_P$ w.r.t the ideal gate $U_I$ describes mow much the physical implementation resembles the ideal one, and it is expressed as
+
+$$
+F = \left|\langle y_I | y_P \rangle \right|^2 = \left|\langle x | U_I^H U_P |x \rangle\right|^2
+$$
+
+Integrating over all possible qubits, we can derive the average fidelity:
+
+$$
+F_{avg} = \int \left| \langle x | U_I^H U_P | x \rangle \right|^2 dx = \frac{|\operatorname{Tr}\left( U_I^H U_P \right)| + d}{d(d+1)}
+$$
+
+where $d = 2^n$ and $n$ is the number of qubits affected by the gate.
+
+Let $t_{dec}$ be the decoherence time for a qubit, $t_{gate}$ be the processing time of a gate (with $t_{gate} \ll t_{dec}$, hopefully) and $p_{gate}$ be the error probability of a gate, then 
+
+$$
+p_{gate} \approx \frac{t_{gate}}{t_{dec}} \qquad F_{gate} \approx 1 - p_{gate}
+$$
+
+$p_{gate}^{-1}$ is also called **quality ratio**. When building a quantum computer, the target for the quality ratio is usually from $10^3$ to $10^4$.
+
+::: {.callout .callout-theorem title="Treshold theorem"}
+If the quantum gate fidelity ($F_{gate}$) is above a certain threshold, then it is possible to run arbitrarily long quantum algorithms reliably, relying on quantum error corrections and fault-tolerant protocols.
+:::
+
+# Quatum transpiling
+
+Since qubits are noisy and very prone to errors, lots of redundancy is needed. For this reason, it is not as easy as "apply this gate to those qubits", as all the redundancy (ancilla qubits) needs to be handled. Moreover, the physical implementation of gates depends on how the qubits are implemented.
+
+The process of bringing an high level description of a quantum algorithm on a quantum computer is called **transpiling**, and it comprises four phases: **optimization** (merge gates and rearrange operations to improve efficiency), **placement** (map qubits on chip), **scheduling** (schedules gate execution) and **routing** (schedule qubit movements to execute multi-qubit gates as-qubit gates require adjacent qubits).
+
+The **quantum execution** is the translation of gate-level instructions to signals sent to the processor.
+
+In the placement phase, the qubits are mapped trying to minimize the manhattan distance between qubits involved in multi-qubits gates (i.e. _how many swaps should be performed to bring those qubits close together_).
+
+Scheduling must preserve the correctness of computation. Operations can be reordered as long as data dependencies are preserved. The two most used scheduling policies are **As Soon As Possible** (ASAP, operation is scheduled to run as soon as the input data is ready) and **As Late As Possible** (ALAP, operations are scheduled to minimize the time between a qubit update and the next gate reading it, this is used to mitigate decoherency time constraints).
+
+The routing phase of transpiling inserts swaps where needed to bring qubits close together to apply multi-qubits gates.
+
+
 
 _To be continued_
