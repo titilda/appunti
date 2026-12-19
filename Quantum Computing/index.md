@@ -435,6 +435,134 @@ Scheduling must preserve the correctness of computation. Operations can be reord
 
 The routing phase of transpiling inserts swaps where needed to bring qubits close together to apply multi-qubits gates.
 
+# QUBO problems
+
+_Oh boy, here comes my favourite part: optimization problems!_
+
+QUBO stands for **Quadratic Unconstrained Binary Problem**. Within a QUBO problem we need to find $x \in \{0, 1\}^n$ which minimizes the cost function:
+
+$$
+y = x^T Q x = \underbrace{\sum_i a_i x_i}_\text{Bias} + \underbrace{\sum_{i > j} q_{ij} x_i x_j}_\text{Coupler}
+$$
+
+where $n$ is the problem size and $Q$ is either upper triangular or symmetric (we denote $a_i = q_{ii}$).
+
+QUBO formulation can encode a wide number of difficult problems. QUBO problems is a faimly of problems which can be easily solved by quantum computers. The hard part is not to solve them but, rather, encoding optimization problem into QUBO formulation.
+
+<!-- TODO: maybe rewrite after better understanding this. -->
+
+Assume we want to find the values for which a boolean function is true. We should design an **energy function** whose lower values correspond to the inputs which makes the function return a true value. Since QUBO solvers finds the inputs that minmizes the enrgy, they also automatically find the inputs we want. This function (which is expressed in QUBO formulation) is the function to be minimized.
+
+If we want to work with non-binary variable, we need to approximate them, using some sort of binary encoding. A good option is the following:
+
+$$
+x \approx \sum_{k=n}^{m} 2^k x_i \qquad n, m \in \mathbb{Z}, n < m
+$$
+
+Optionally, an additional binary variable can be used to represent sign.
+
+Since QUBO problems are _unconstrained_, in order to _suggest_ to our solver where to _not_ go, a penalty is added to the cost function: the penalty function should be zero for fesible solutions and really large for unfeasible solutions. Penalty functions usually consists of quadratic terms, scaled by a large constant. Once a solution is found, there is no guarantee that it is feasible, therefore feasibility must be checked.
+
+The following table summarises a sample of penality functions:
+
+| Constraint              | Penalty Function              |
+| ----------------------- | ----------------------------- |
+| $x_1 + x_2 \le 1$       | $x_1 x_2$                     |
+| $x_1 + x_2 \ge 1$       | $1 - x_1 - x_2 + x_1 x_2$     |
+| $x_1 + x_2 = 1$         | $1 - x_1 - x_2 + 2 x_1 x_2$   |
+| $x_1 \le x_2$           | $x_1 - x_1 x_2$               |
+| $x_1 = x_2$             | $x_1 + x_2 - 2 x_1 x_2$       |
+| $x_1 + x_2 + x_3 \le 1$ | $x_1 x_2 + x_2 x_3 + x_1 x_3$ |
+
+If more than one constraint needs to be added (which is the case, most of the time), the respective penalty functions must be summed together (optionally using weights). Examples of those penalty sum can be found in the above table (third row is sum of previous two, fifth row is the sum of the fourth and the fourth but with $x_1$ and $x_2$ swapped).
+
+Assume we want to find a solution for
+
+$$
+\begin{align*}
+  \argmin y &= x^T Q x \\
+  \text{s.t.} &\ Ax = b
+\end{align*}
+$$
+
+then, to impose the constraint, a general penality term is included like this:
+
+$$
+\argmin y = x^T Q x + \gamma (Ax - b)^T (Ax - b)
+$$
+
+Inequality constraints do not have an equivalent general form :-\
+
+The $\gamma$ parameter is an hyper parameter of the problem and has to be chosen carefully: if it is too small, unfeasible solutions may be found; if otherwise it is too big, it can still lead to big swings, leading to non optimal solutions. A good idea is to start from 1 and to see what happens.
+
+::: {.callout .callout-note title="Recap"}
+The energy of a quantum system is measured through the Hamiltonian operator $H$. Eigenvalues of $H$ represents all the possible observable energy values and the corresponding eigenvectors represent the base state associated with those measurements. This is summarized by the **Time-Independent Scr&ouml;dinger Equation**:
+
+$$
+H |x\rangle = e |x\rangle
+$$
+
+Since the Hamiltonian is associeted with real observable values, it must be hermitian.
+
+_For a more in-depth dissertation about this, refer to [Quantum Physics](../Quantum%20Physics/index.html).
+:::
+
+Remember when we mapped the function output to energies? The Hamiltonian operator is the link between QUBO and quantum computers! If we are able to map a problem to an Hamiltonian, then we will be able to build a quantum system able to solve it.
+
+Starting from the minimization of the cost function (which is the energy function of the quantum system)
+
+$$
+\argmin E(x) = x^T Q x
+$$
+
+we map every boolean variable to a qubit ($x_i \in \{0, 1\} \longrightarrow |x_i\rangle \in \{|0\rangle, |1\rangle\}$) and the $x$ vector to a vector of $2^n$ amplitudes
+
+$$
+x = \left[ x_1, x_2, ... x_n \right]^T \in \{0, 1\}^n \longrightarrow |x\rangle = |x_1\rangle \otimes |x_2\rangle \otimes \dots \otimes |x_n\rangle \in \mathbb{C}^{2^n}
+$$
+
+Then, a $2^n \times 2^n$ Hamiltonian is defined, mapping the energies to the inputs
+
+$$
+H_Q = \sum_{x \in \{0, 1\}^n} E(x) |x\rangle \langle x|
+$$
+
+Since $H_Q$ is diagonal (and also by definition of operator), then
+
+$$
+H_Q |x\rangle = E(x) |x\rangle
+$$
+
+hence
+
+$$
+\langle x|H_Q|x \rangle = \langle x|E(x)|x \rangle = E(x) \langle x|x \rangle = E(x) = x^T Q x
+$$
+
+therefore, the minimization of $x^T Q x$ is equivalent to finding the ground state for $H_Q$.
+
+Obviously, this is only the proof that, given the problem, there is a way to derive the Hamiltonian: building the Hamiltonian this way requires evaluation of the energy function, for each possible input. 
+
+Other than being computationally expensive, this completely defies the usefulness of a quantum computer: since we are already evaluating the energy function for each possible input, we could just save the best input.
+
+In practice, the method that is used, consists in deriving the Hamiltonian through the **Ising** model, which basically is a mathematical formulation describing the energy of a quantum system as a function of its qubit states.
+
+The Ising model comes from the field of statistical mechanics, and is a mathematical model of ferromagnetism. It depends on the spin of electrons, which is a binary variable, just like the variables we are optimizing.
+
+Let $Z_i$ be the Pauli-Z gate on the i-th qubit, then the Ising Hamiltonian is defined as
+
+$$
+H_\text{ising} = \sum_i h_i Z_i + \sum_{i \gt j} J_{ij}Z_iZ_j
+$$
+
+and can be applied to any quantum state to get the corresponding energy.
+
+$J$ and $h$ are the Ising coefficients: they can be derived from the QUBO coefficients. <!-- TODO -->
+
+Once we have derived the Ising Hamiltonian, there are many ways to solve the problem using a quantum computer. We could either perform a series of operation involving the implementation of the Ising Hamiltonian as a quantum circuit (which, as of today, is not possible due to the sheer numer of gates to be implemented) or use Variational Quantum Algorithms (see next section).
+
+There is another option, which is to use quantum annealers, which are the quantum ASIC equivalent (fused into an _analog_ quivalent for quantum computers), that are purposely built only to find the ground state of Ising Hamiltonians. Quantum annealers can build the Ising Hamiltonian automatically, provided the $Q$ matrix.
+
 
 
 _To be continued_
