@@ -802,3 +802,40 @@ This technique will convert a compact histogram into a more spread-out one, but 
 This is done by estimating a mapping $i' = T(i)$ such that the cumulative distribution function (CDF) $F$ of the source image $I_1$ aligns with the target CDF $G$ of $I_2$, i.e., $G(i') \approx F(i)$. This can be expressed as:
 
 $$i' = G^{-1}(F(i))$$
+
+### Linear Filters
+
+**Linear filters** are a type of transformation that computes the output pixel value as a function of the input pixel values in a local neighborhood.
+
+$$G(r, c) = T_U[I](r, c)$$
+
+where:
+
+- $I$ is the input image,
+- $G$ is the output image,
+- $U_{r,c}$ is the neighborhood around pixel $(r, c)$ ($\{I(r + u, c + v) : (u, v) \in U\}$),
+- $T_U$ is the transformation applied to the neighborhood.
+
+#### Correlation
+
+**Correlation** is a linear operation that computes the dot product between a local neighborhood of the image and a kernel $w$ of the same size. It is defined as:
+
+$$T[I](r, c) = (I \otimes w)(r, c) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} w(u, v) \, I(r + u, c + v)$$
+
+#### Normalized Cross-Correlation
+
+Using raw correlation as a template matcher fails on bright regions because large pixel values can dominate the correlation result.
+
+**Normalized (Zero) Cross-Correlation (NCC)** is a similarity measure that normalizes the correlation by the local mean and standard deviation of the patches. The NCC between two equal-sized patches $A$ and $B$ lies in $[-1, 1]$ and is invariant to mean intensity shifts:
+
+$$\text{NCC}(A, B) = \frac{N(A, B)}{\sqrt{N(A, A)\, N(B, B)}}, \qquad N(A, B) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} (A(u, v) - \bar{A})(B(u, v) - \bar{B})$$
+
+##### Integral Image
+
+**Integral image** $S$ is a technique that stores cumulative sums of pixel values to allow for rapid computation of local means and sums over rectangular regions. It is defined as:
+
+$$S(x, y) = \sum_{r \le y,\, c \le x} I(r, c)$$
+
+Any rectangular sum can be computed in constant time using as:
+
+$$\sum_{y_1 \le r \le y_2,\, x_1 \le c \le x_2} I(r, c) = S(x_2, y_2) - S(x_2, y_1) - S(x_1, y_2) + S(x_1, y_1)$$
