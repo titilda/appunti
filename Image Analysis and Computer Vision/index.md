@@ -893,3 +893,47 @@ $$h_{\nabla^2} = \begin{bmatrix} 1 & 1 & 1 \\ 1 & -8 & 1 \\ 1 & 1 & 1 \end{bmatr
 This highlights regions of rapid intensity change, which correspond to edges. By adding a scaled version of the Laplacian back to the original image, we can perform **image sharpening**:
 
 $$G(r, c) = I(r, c) + k[\nabla^2 I(r, c)]$$
+
+### Edge Detection
+
+An **edge detector** is a filter that highlights regions of rapid intensity change, which correspond to edges in the image.
+
+To be a good edge detector, it should satisfy three criteria:
+
+- **Good detection**: minimize false positives and false negatives.
+- **Good localization**: accurately locate the true edge positions.
+- **Single response**: produce a single response at each edge location.
+
+The magnitude of the gradient $|\nabla I|$ is a simple edge detector, but it is sensitive to noise and may produce multiple responses along an edge.
+
+#### Canny Edge Detector
+
+Designed for good detection, localization, and single-response edges, Canny's pipeline has three stages:
+
+1. **Gaussian smoothing & gradients**: Perform noise reduction with a Gaussian filter, then compute the image gradients using a filter that is the derivative of a Gaussian. Than compute the gradient magnitude and quantized orientation, performing a threshold on the magnitude.
+
+2. **Non-maximum suppression**: By reaching the local maxima of the gradient magnitude (the point with the highest value has the highest probability of being an edge). Once this point is found, is possible to search in the direction orthogonal to the gradient to find other points that are part of the edge. This allows to thin the edges and keep only the strongest responses.
+
+3. **Hysteresis thresholding**: This is a way to find new starting points for edge or preserve connectivity. It's done by defining two thresholds `Low` and `High`:
+    - If a pixel's gradient magnitude is above `High`, it's a `edge-pixel`.
+    - If a pixel's gradient magnitude is below `Low`, it's discarded.
+    - If a pixel's gradient magnitude is in the range `[Low, High]`, it's declared a `edge-pixel` only if it's directly connected to another `edge-pixel` or connected connected via pixels between `Low` and `High`.
+
+### Non-Linear Filters
+
+**Non-linear filters** compute the output pixel value as a non-linear function of the input pixel values in a local neighborhood.
+
+An example is the **median filter**, which replaces each pixel with the median of its neighborhood. This is particularly effective at removing impulsive noise (salt-and-pepper noise) while preserving edges better than linear smoothing filters.
+
+### Morphological Operations
+
+Morphological operations are fundamental tools in image processing that operate on the shape of objects in an image.
+
+They are typically applied to binary images $I \in \{0, 1\}^{R \times C}$ that support Boolean operations (NOT, union, intersection, XOR).
+
+The basic morphological operations are defined using a binary mask $U$ that defines the neighborhood for the operation. The most common operations are:
+
+- **Erosion**: replaces each pixel with the neighbourhood minimum that shrinks boundaries and removes small objects.
+- **Dilation**: replaces each pixel with the neighbourhood maximum that expands boundaries and fills small holes.
+- **Opening**: erosion followed by dilation; smooths contours and removes small foreground connections.
+- **Closing**: dilation followed by erosion; bridges narrow breaks and fills small holes.
