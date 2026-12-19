@@ -715,3 +715,90 @@ Given the images $u_i$ of $n$ points with known 3D coordinates $ X_i$ in the wor
 
 - if the camera is calibrated, $[R t] X_i = K^{-1} u_i$ (PnP problem)
 - if the camera is uncalibrated, $P X_i = u_i$ (DLT problem)
+
+## Digital Images
+
+A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
+
+Videos extend this representation along a temporal axis $T$, forming $V \in \mathbb{R}^{R \times C \times 3 \times T}$. To avoid excessive storage requirements, images and videos are typically compressed using lossy or lossless codecs.
+
+### Color Filters Array
+
+Photosensors measure light intensity with no wavelength selectivity. To capture color information, a Color Filter Array (CFA) is used, which places wavelength-selective filters over the sensor grid so each pixel captures one color.
+
+The Bayer pattern (RGGB) is a common CFA that samples green twice as often as red or blue.
+
+**Demosaicing** is the process of reconstructing a full-color image from the raw CFA data.
+
+Simple per-channel interpolation (such as bilinear averaging over neighbors) is fast, but there are several artifacts that can arise:
+
+- **Zipper effect**: unnatural "on-off" intensity oscillations across pixels adjacent to edges.
+- **False colors**: spurious hues caused by cross-channel inconsistency around sharp transitions or fine details.
+
+## Image Transformations
+
+Image transformations are operations that modify the pixel values of an image.
+
+### Intensity Transformations
+
+Intensity transformations are pixel-wise mappings that modify the intensity values of an image. They can be expressed as:
+
+$$G(r, c) = T(I(r, c))$$
+
+where:
+
+- $G$ is the output image,
+- $I$ is the input image,
+- $T$ is the transformation function that operates independently on each pixel $(r, c)$.
+
+#### Examples of intensity transformations
+
+- **Gray-scale conversion**: RGB images can be converted to grayscale by applying a linear weighted sum of the color channels, reflecting human visual sensitivity to different wavelengths:
+$$Gray(r, c) = 0.299 R(r, c) + 0.587 G(r, c) + 0.114 B(r, c)$$
+
+- **Negative transformation**: Inverts the intensity values of an image, effectively producing a photographic negative:
+$$G(r, c) = 255 - I(r, c)$$
+
+- **Intensity rescaling**: Linearly stretches the intensity range to cover the full range $[0, 255]$:
+$$G(r, c) = 255 \cdot \frac{I(r, c) - \min(I)}{\max(I) - \min(I)}$$
+
+- **Gamma correction**: Applies a power-law transformation to stretch the intensity range at some range ($\gamma > 1$ stretches low intensities, $\gamma < 1$ stretches high intensities):
+$$G(r, c) = I(r, c)^{\gamma}$$
+
+- **Contrast stretching**: Enhances the contrast of an image by applying a piecewise linear transformation that boosts mid-range intensities while compressing extreme value:
+$$G(r, c) = \frac{1 + m^e}{1 + (\frac{m}{I(r, c)})^e}$$
+
+- **Thresholding**: Binarizes an image by mapping intensities above a threshold $\Gamma$ to $255$ and below to $0$:
+$$G(r, c) = \begin{cases} 255 & \text{if } I(r, c) \ge \Gamma \\ 0 & \text{if } I(r, c) < \Gamma \end{cases}$$
+
+- **Masking**: Similar to thresholding, but instead of producing a binary image, it retains the original intensity values for pixels above the threshold and sets others to zero:
+$$G(r, c) = \begin{cases} I(r, c) & \text{if } I(r, c) \ge \Gamma \\ 0 & \text{if } I(r, c) < \Gamma \end{cases}$$
+
+### Histogram-Based Transformations
+
+An **histogram** is a statistical representation of the distribution of pixel intensities in an image. It counts the number of pixels at each intensity level, providing insight into the overall brightness and contrast characteristics of the image.
+
+For an image $I$ with intensity levels in the range $[0, L]$, the histogram $h_i$ for intensity level $i$ is defined as:
+
+$$h_i = \#\{(r, c) : I(r, c) = i\}$$
+
+#### Histogram Equalization
+
+**Histogram equalization** is a technique that redistributes the intensity values to achieve a more uniform histogram. This is accomplished by mapping the original intensity levels to new levels based on the cumulative distribution function (CDF) of the histogram.
+
+$$T(i) = \lfloor (L - 1) \sum_{j=0}^{i} p_j \rfloor$$
+
+where:
+
+- $p_j = h_j / N$ is the probability of intensity $j$,
+- $L$ is the number of intensity levels (e.g., 256 for 8-bit images).
+
+This technique will convert a compact histogram into a more spread-out one, but there will be gaps in the output histogram as it cannot create new distinct intensity levels.
+
+#### Histogram Matching
+
+**Histogram matching** is a technique that transforms the histogram of an input image $I_1$ to match a specified the one of a target image $I_2$. This is useful for applications such as exposure normalization, style transfer, and improving compositing consistency.
+
+This is done by estimating a mapping $i' = T(i)$ such that the cumulative distribution function (CDF) $F$ of the source image $I_1$ aligns with the target CDF $G$ of $I_2$, i.e., $G(i') \approx F(i)$. This can be expressed as:
+
+$$i' = G^{-1}(F(i))$$
