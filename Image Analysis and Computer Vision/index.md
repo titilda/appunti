@@ -839,3 +839,57 @@ $$S(x, y) = \sum_{r \le y,\, c \le x} I(r, c)$$
 Any rectangular sum can be computed in constant time using as:
 
 $$\sum_{y_1 \le r \le y_2,\, x_1 \le c \le x_2} I(r, c) = S(x_2, y_2) - S(x_2, y_1) - S(x_1, y_2) + S(x_1, y_1)$$
+
+### Convolution
+
+**Convolution** is a linear operation similar to correlation, but it flips the kernel before computing the dot product. It is defined as:
+
+$$(I \oplus w)(r, c) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} w(u, v)\, I(r - u, c - v) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} I(r + u, c + v)\, w(-u, -v)$$
+
+To work with the edges of the image, padding is often applied to the input image, adding a border of zeros or replicating the edge pixels. This allows the convolution to be computed for all pixels in the original image, but can introduce artifacts at the borders.
+
+Convolution can be used for smoothing ($\frac{1}{9}$ or $\frac{1}{25}$) or normalization (Gaussian) filters:
+
+$$H_{\sigma}(x, y) = \frac{1}{2\pi\sigma^2} \exp\!(-\frac{x^2 + y^2}{2\sigma^2})$$
+
+**Properties:**
+
+- **Linearity**: $((\lambda I_1 + \mu I_2)\otimes w) = \lambda(I_1\otimes w) + \mu(I_2\otimes w)$.
+- **Associativity & distributivity**: $f\otimes(g\otimes w) = (f\otimes g)\otimes w$ and $f\otimes(g+w) = f\otimes g + f\otimes w$.
+- **Commutativity**: $f\otimes g = g\otimes f$.
+- **Shift invariance**: $(I(\cdot - r_0, \cdot - c_0)\otimes w)(r, c) = (I\otimes w)(r - r_0, c - c_0)$.
+
+### Image Derivatives
+
+A derivative is a linear operator that measures the rate of change of a function:
+
+$$\frac{\partial f(x_n)}{\partial x} = \lim_{\epsilon \to 0} \frac{f(x_n + \epsilon) - f(x_n)}{\epsilon} \approx \frac{f(x_{n+1}) - f(x_n)}{\Delta x}$$
+
+This is 1D approximation is equivalent to a convolution with the kernel $[1, -1]$ (or $[1, 0, -1]$ for a centered difference).
+
+For 2D images, the partial derivatives along the $x$ and $y$ axes can be computed using convolution with the following kernels:
+
+- **Prewitt**: $h_x = \begin{bmatrix} 1 & 0 & -1 \\ 1 & 0 & -1 \\ 1 & 0 & -1 \end{bmatrix}$, $h_y = \begin{bmatrix} 1 & 1 & 1 \\ 0 & 0 & 0 \\ -1 & -1 & -1 \end{bmatrix}$.
+
+- **Sobel**: $h_x = \begin{bmatrix} 1 & 0 & -1 \\ 2 & 0 & -2 \\ 1 & 0 & -1 \end{bmatrix}$, $h_y = \begin{bmatrix} 1 & 2 & 1 \\ 0 & 0 & 0 \\ -1 & -2 & -1 \end{bmatrix}$.
+
+The gradient vector $\nabla I(r, c) = [\nabla I_x(r, c), \nabla I_y(r, c)]^T$ points along the steepest intensity change (orthogonal to an edge contour), with magnitude and orientation:
+
+$$|\nabla I| = \sqrt{(I \oplus d_x)^2 + (I \oplus d_y)^2}, \qquad \angle \nabla I(r, c) = \operatorname{atand} (\frac{\nabla I_y(r, c)}{\nabla I_x(r, c)})$$
+
+#### Second-Order Derivatives
+
+The discrete **Laplacian** sums second-order finite differences and is linear (convolutional):
+
+$$\nabla^2 I = \frac{\partial^2 I}{\partial x^2} + \frac{\partial^2 I}{\partial y^2} \approx I(x+1, y) + I(x-1, y) + I(x, y-1) + I(x, y+1) - 4I(x, y)$$
+
+The kernel for the Laplacian invariant to 90° rotations is:
+
+$$h_{\nabla^2} = \begin{bmatrix} 0 & 1 & 0 \\ 1 & -4 & 1 \\ 0 & 1 & 0 \end{bmatrix}$$
+
+For 45° rotations, the kernel is:
+$$h_{\nabla^2} = \begin{bmatrix} 1 & 1 & 1 \\ 1 & -8 & 1 \\ 1 & 1 & 1 \end{bmatrix}$$
+
+This highlights regions of rapid intensity change, which correspond to edges. By adding a scaled version of the Laplacian back to the original image, we can perform **image sharpening**:
+
+$$G(r, c) = I(r, c) + k[\nabla^2 I(r, c)]$$
