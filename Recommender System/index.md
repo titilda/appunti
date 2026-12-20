@@ -298,3 +298,103 @@ $$s_{ij} = \frac{\sum_u r_{ui} \cdot r_{uj}}{\|\vec{r}_i\|_2 \cdot \|\vec{r}_j\|
 $$s_{ij} = \frac{\sum_u (r_{ui} - \bar{r}_u) \cdot (r_{uj} - \bar{r}_u)}{\sqrt{\sum_u (r_{ui} - \bar{r}_u)^2 \cdot \sum_u (r_{uj} - \bar{r}_u)^2} + t}$$
 
 This method is **inductive** with respect to new users, as it can predict $\tilde{r}_{u'i}$ for a new user $u'$ using their profile $r_{u'}$ and the existing item-item similarity matrix.
+
+## SLIM
+
+**Sparse Linear Method (SLIM)** is a item-based collaborative algorithm that learns a sparse item-item similarity matrix $S \in \mathbb{R}^{|I| \times |I|}$, that is used to predict ratings as $\tilde{R} = RS$ ($\tilde{r}_{ui} = \sum_j r_{uj} s_{ji}$).
+
+The value of $s_{ji}$ is learned from the training data to minimize the error function $E(S)$ between predicted and observed ratings:
+
+$$S^* = \argmin_S E(S)$$
+
+The error function is typically the **Mean Squared Error (MSE)** on observed interactions $R^+$:
+
+$$E(S) = |R - RS|_{R^+}^2$$
+
+Without constraints, the trivial solution $S^* = I$ makes $RS = R$ with zero error, which overfits and is useless for recommendation. SLIM enforces $\text{diag}(S) = 0$ to prevent the identity solution.
+
+Then are added the regularization constraints to avoid overfitting and produce a sparse similarity matrix:
+
+- **L2 (Ridge) regularization**: Penalizes squared weights $\lambda_2 |S|_F^2 = \lambda_2 \sum_{ij} s_{ij}^2$.
+- **L1 (Lasso) regularization**: Penalizes absolute weights $\lambda_1 |S|_1 = \lambda_1 \sum_{ij} |s_{ij}|$.
+
+$$E(S) = |R - RS|_{R^+}^2 + \lambda_2 |S|_F^2 + \lambda_1 |S|_1$$
+
+The value of $S$ is learned by minimizing $E(S)$ with respect to each column $s_{*i}$ (the similarity of item $i$ to all other items) independently. This is done with gradient descent, which iteratively updates $s_{*i}$ in the direction of the negative gradient of $E(S)$ until convergence.
+
+$$\frac{\partial E(S)}{\partial s_{*i}} = -2(r_{ui} - r_u s_{*i}) r_u^T + 2\lambda_2 s_{*i} + \lambda_1 \operatorname{sign}(s_{*i})$$
+
+$$s_{*i} \leftarrow s_{*i} - l \frac{\partial E(S)}{\partial s_{*i}}$$
+
+where:
+
+- $l$ is the learning rate
+
+## Matrix Factorization
+
+**Matrix Factorization (MF)** is a latent factor method for collaborative filtering where each user $u$ and item $i$ is represented by a low-dimensional vector of $K$ latent features (embeddings). Unlike explicit content attributes, latent factors are learned from interaction data and have no interpretability.
+
+A low amount of latent factors $K$ reduce personalization and bias toward popular items, while a high $K$ risks overfitting and poor scalability on large datasets.
+
+The user $u$ embeddings $\vec{x}_u$ represent the user's preferences, while the item $i$ embeddings $\vec{y}_{*i}$ represent the item's characteristics. The predicted rating $\tilde{r}_{ui}$ is computed as the dot product of their latent vectors:
+
+$$\tilde{r}_{ui} = \sum_k x_{uk} \cdot y_{ki} = \vec{x}_u \cdot \vec{y}_{*i}$$
+
+In matrix form, $X \in \mathbb{R}^{|U| \times K}$ contains all user embeddings and $Y \in \mathbb{R}^{K \times |I|}$ contains all item embeddings, so the predicted rating matrix is $\tilde{R} = X \cdot Y$.
+
+### MF-MSE
+
+**MF-MSE** is a basic matrix factorization model that minimizes the mean squared error with L2 normalization between predicted and observed ratings:
+
+$$E(X, Y) = |R - XY|_{R^+}^2 + \lambda_x |X|_F^2 + \lambda_y |Y|_F^2$$
+
+Then the optimazation is performed with gradient descent on the user and item embeddings $X$ and $Y$:
+
+$$\frac{\partial E(X, Y)}{\partial x_u} = -2(r_{ui} - x_u y_{i*}) y_{i*}^T + 2\lambda_x x_u \quad\frac{\partial E(X, Y)}{\partial y_{i*}} = -2(r_{ui} - x_u y_{i*}) x_u^T + 2\lambda_y y_{i*}$$
+
+$$x_u \leftarrow x_u - l \frac{\partial E(X, Y)}{\partial x_u}, \qquad y_{i*} \leftarrow y_{i*} - l \frac{\partial E(X, Y)}{\partial y_{i*}}$$
+
+MF_MSE uses the *Missing at Random (MAR)* assumption.
+
+### BiasedMF
+
+**BiasedMF** adds learned global $\mu \in \mathbb{R}$, user $b_u \in \mathbb{R}^{|U|}$, and item bias terms $b_i \in \mathbb{R}^{|I|}$ to the predicted rating:
+
+$$\tilde{r}_{ui} = \mu + b_u + b_i + \sum_k x_{uk} \cdot y_{ki}$$
+
+### Implicit Alternating Least Squares (iALS)
+
+**Implicit Alternating Least Squares (iALS)** is a matrix factorization model that uses the *missing as negative (MAN)* assumption to handle implicit feedback datasets. As $R$ is mostly sparse, iALS introduce a confidence weight $c_{ui}$ to penalize missing interactions less than observed ones:
+
+$$c_{ui} = 1 + \alpha r_{ui}$$
+
+where:
+
+- $\alpha$ is a hyperparameter that controls the penalty strength.
+
+The interaction is modeled as a binary preference $p_{ui}$:
+$$p_{ui} = \begin{cases} 1 & \text{if } r_{ui} > 0 \\ 0 & \text{if } r_{ui} = 0 \end{cases}$$
+
+The objective is to minimize:
+
+$$X^*, Y^* = \argmin_{X, Y} \sum_{u, i \in R} c_{ui}(p_{ui} - \tilde{p}_{ui})^2 + \lambda_x |X|_F^2 + \lambda_y |Y|_F^2$$
+
+The **Alternating Least Squares (ALS)** initializes $X$ and $Y$ randomly and alternates between fixing $X$ to solve for $Y$ analytically and fixing $Y$ to solve for $X$ analytically until convergence (without L1 regularization).
+
+The update rule for user $u$ is derived by setting the gradient of the objective function with respect to $x_u$ to zero:
+
+$$x_u = (Y C_u Y^T + \lambda_x I)^{-1} Y C_u p_u$$
+
+Computing $Y C_u Y^T$ can be decomposed into a precomputable term $Y Y^T$ and a sparse term $Y(C_u - I)Y^T$:
+
+$$Y C_u Y^T = Y Y^T + Y(C_u - I)Y^T$$
+
+### AsymmetricSVD
+
+Standard MF models like BiasedMF and iALS are **transductive** for new users and items. **AsymmetricSVD** is an **inductive** matrix factorization model that defines user embeddings as a function of their interaction profile $X = R \cdot Z$ ($Z \in \mathbb{R}^{|I| \times K}$), allowing predictions for new users without retraining.
+
+The prediction is computed as:
+
+$$\tilde{R} = R \cdot Z \cdot Y = R \cdot S$$
+
+where $S = ZY$ is generally non-symmetric, hence the name *"asymmetric"*.

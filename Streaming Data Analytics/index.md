@@ -56,6 +56,17 @@ A **window** is a finite view over an unbounded stream, which can be defined by 
 - **Hopping window:** Windows of fixed size advancing by a fixed stride/interval, which may overlap (when stride is smaller than size) or leave gaps.
 - **Session window:** Windows that group events based on activity, where a new window starts with the first event and it remains open until a period of inactivity (gap) is detected.
 
+### Performance Metrics
+
+The performance of a streaming system is measured by:
+
+- **Latency:** The time taken for a single operation to complete.
+- **Throughput:** The rate at which operations occur.
+
+To increase the throughput of a streaming system, it's possible to increase the processing speed (vertical scaling), add parallel processing (horizontal scaling).
+
+A way to increase the amount of data sent per message is to use binary encoding or compression.
+
 ## Event Processing Language (EPL)
 
 **EPL** is a SQL-like continuous query language designed for high throughput and low latency that scales vertically.
@@ -194,3 +205,58 @@ from HallCall#time(9 sec) as h
 inner join DoorOpened#time(9 sec) as d
   on h.floor = d.floor and h.dir = d.servedDir;
 ```
+
+## Apache Kafka
+
+**Apache Kafka** is a distributed, horizontally scalable topic-based event system. Producers connect to the cluster and write events to topics, while consumers read from topics independently and at their own pace.
+
+Each message consists of a **key**, **value**, the topic is implicitly defined by the producer. The topic is divided into **partitions**, which are handled by different **brokers** in the cluster. The hash of the key determines which partition the message is written to, and messages with the same key are guaranteed to be ordered within a partition. If the key is `null`, the partition is chosen randomly per batch. The messages to the consumers also contains **metadata** such as the timestamp, the partition, and the offset.
+
+Each partition is an append-only log of messages, where each message has a unique **offset**. The offset is used by consumers to track their position in the log and read messages independently.
+
+The log can be configured to retain messages for a certain period of time or until a certain size is reached. Old messages can be deleted or compacted to retain only the latest value for each key.
+
+A partition can be replicated across multiple brokers for durability, with one broker acting as the **leader** and the others as **followers**. Producers can configure the level of durability they require by setting the `acks` parameter (`0` (no wait), `1` (leader local log write), or `all` (all in-sync replicas)).
+
+Multiple consumers can form a **consumer group** over a topic so each partition in the group is assigned to one consumer at a time, enabling parallel consumption.
+
+Producers can buffer messages until a batch is full (`batch.size`) or a timer expires(`linger.ms`) and send all the buffered messages.
+
+## Apache Spark
+
+**Apache Spark** is a distributed computing framework for processing large-scale data sets in a fault-tolerant manner. To improve performance, Spark uses RAM rather than I/O across iterations.
+
+Spark is based on **transformations** (lazy operations that define a new RDD from an existing one) and **actions** (eager operations that trigger computation and return a result - `count`, `collect`, `take`) represented on a DAG. Transformations can be **narrow** (each output partition depends on at most one input partition - `map`, `filter`) or **wide** (output partitions depend on multiple input partitions, requiring data shuffling - `groupBy(...).sum()`, `distinct`).
+
+Spark uses **Resilient Distributed Datasets (RDDs)** as the abstraction for distributed data, which are immutable, partitioned collections of objects that can be processed in parallel across a cluster. RDDs track their **lineage** (the transformation graph) to recompute lost partitions.
+
+A cluster is made up of a **Driver** (running the application) and **Executors** (running tasks on cluster nodes). Each executor has a number of **slots** (cores/CPUs) that can run tasks in parallel. The driver optimizes the DAG and schedules tasks on executors. Intermediate RDDs can be cached in memory via `.cache()` to avoid recomputation across repeated actions.
+
+**DataFrames** are a higher-level abstraction built on top of RDDs that provide named columns and a schema (can be queried like SQL). DataFrames are compiled through the **Catalyst** optimizer, which transforms an unresolved plan into a logical plan, optimizes it, and generates physical plans via a cost model that is than converted into RDDs. DataFrames are stored using the **Tungsten** binary row format for efficient memory usage.
+
+### Spark Structured Streaming Model
+
+**Spark Structured Streaming** models a live data stream as an *unbounded table* that is continuously appended to. Logically, users write batch-like DataFrame/SQL queries, while physically Spark executes incremental updates while retaining only minimal intermediate state.
+
+Streams are read via `spark.readStream` (e.g., `kafka`, file sources for `text`/`CSV`/`JSON`) and do not run until a sink is attached via `.writeStream` (e.g., `kafka`, file, `console`, or `memory`) with a checkpoint location for fault tolerance.
+
+The output mode determines how the result table is written to the sink after each trigger:
+
+- **Append:** Only new rows are written to the sink, and previously written rows are never changed. This mode is suitable for non-aggregating queries.
+- **Update:** Only rows that have changed since the last trigger are written to the sink. This mode is suitable for aggregations and select queries (not joins).
+- **Complete:** The entire result table is written to the sink after every trigger. This mode is suitable for aggregation queries only.
+
+### Windowing and Watermarking
+
+Sparks allow to create windows over event-time streams to perform aggregations and joins over finite subsets of data. Windows can be defined by time or event count, and can be **tumbling**, **hopping**, or **session** windows.
+
+In an asyncronous streaming system, events can arrive out-of-order due to network delays. To handle this, Spark uses **watermarking**  (`.withWatermark("ts", delay)`) to introduce a threshold $T$ for how late events can arrive and still be considered for processing.
+
+The system tracks the maximum event time $M$ seen so far and the events track the event time $E$. If $M - E < T$, the event is considered on-time and is processed, otherwise it is dropped as too late.
+
+### Spark Streaming Joins
+
+Sparks supports joins over streaming DataFrames with some constrains:
+
+- **Stream-to-stream joins:** Correlate two streaming DataFrames (including self-joins to express temporal sequence/window conditions), using watermarks and time constraints to bound join state and allow outer joins.
+- **Stream-to-static joins:** Joining a streaming DataFrame with a static DataFrame is stateless and supports only `inner` and `left_outer` joins (not `right_outer` or full `outer`).

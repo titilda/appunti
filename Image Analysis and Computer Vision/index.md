@@ -715,3 +715,225 @@ Given the images $u_i$ of $n$ points with known 3D coordinates $ X_i$ in the wor
 
 - if the camera is calibrated, $[R t] X_i = K^{-1} u_i$ (PnP problem)
 - if the camera is uncalibrated, $P X_i = u_i$ (DLT problem)
+
+## Digital Images
+
+A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
+
+Videos extend this representation along a temporal axis $T$, forming $V \in \mathbb{R}^{R \times C \times 3 \times T}$. To avoid excessive storage requirements, images and videos are typically compressed using lossy or lossless codecs.
+
+### Color Filters Array
+
+Photosensors measure light intensity with no wavelength selectivity. To capture color information, a Color Filter Array (CFA) is used, which places wavelength-selective filters over the sensor grid so each pixel captures one color.
+
+The Bayer pattern (RGGB) is a common CFA that samples green twice as often as red or blue.
+
+**Demosaicing** is the process of reconstructing a full-color image from the raw CFA data.
+
+Simple per-channel interpolation (such as bilinear averaging over neighbors) is fast, but there are several artifacts that can arise:
+
+- **Zipper effect**: unnatural "on-off" intensity oscillations across pixels adjacent to edges.
+- **False colors**: spurious hues caused by cross-channel inconsistency around sharp transitions or fine details.
+
+## Image Transformations
+
+Image transformations are operations that modify the pixel values of an image.
+
+### Intensity Transformations
+
+Intensity transformations are pixel-wise mappings that modify the intensity values of an image. They can be expressed as:
+
+$$G(r, c) = T(I(r, c))$$
+
+where:
+
+- $G$ is the output image,
+- $I$ is the input image,
+- $T$ is the transformation function that operates independently on each pixel $(r, c)$.
+
+#### Examples of intensity transformations
+
+- **Gray-scale conversion**: RGB images can be converted to grayscale by applying a linear weighted sum of the color channels, reflecting human visual sensitivity to different wavelengths:
+$$Gray(r, c) = 0.299 R(r, c) + 0.587 G(r, c) + 0.114 B(r, c)$$
+
+- **Negative transformation**: Inverts the intensity values of an image, effectively producing a photographic negative:
+$$G(r, c) = 255 - I(r, c)$$
+
+- **Intensity rescaling**: Linearly stretches the intensity range to cover the full range $[0, 255]$:
+$$G(r, c) = 255 \cdot \frac{I(r, c) - \min(I)}{\max(I) - \min(I)}$$
+
+- **Gamma correction**: Applies a power-law transformation to stretch the intensity range at some range ($\gamma > 1$ stretches low intensities, $\gamma < 1$ stretches high intensities):
+$$G(r, c) = I(r, c)^{\gamma}$$
+
+- **Contrast stretching**: Enhances the contrast of an image by applying a piecewise linear transformation that boosts mid-range intensities while compressing extreme value:
+$$G(r, c) = \frac{1 + m^e}{1 + (\frac{m}{I(r, c)})^e}$$
+
+- **Thresholding**: Binarizes an image by mapping intensities above a threshold $\Gamma$ to $255$ and below to $0$:
+$$G(r, c) = \begin{cases} 255 & \text{if } I(r, c) \ge \Gamma \\ 0 & \text{if } I(r, c) < \Gamma \end{cases}$$
+
+- **Masking**: Similar to thresholding, but instead of producing a binary image, it retains the original intensity values for pixels above the threshold and sets others to zero:
+$$G(r, c) = \begin{cases} I(r, c) & \text{if } I(r, c) \ge \Gamma \\ 0 & \text{if } I(r, c) < \Gamma \end{cases}$$
+
+### Histogram-Based Transformations
+
+An **histogram** is a statistical representation of the distribution of pixel intensities in an image. It counts the number of pixels at each intensity level, providing insight into the overall brightness and contrast characteristics of the image.
+
+For an image $I$ with intensity levels in the range $[0, L]$, the histogram $h_i$ for intensity level $i$ is defined as:
+
+$$h_i = \#\{(r, c) : I(r, c) = i\}$$
+
+#### Histogram Equalization
+
+**Histogram equalization** is a technique that redistributes the intensity values to achieve a more uniform histogram. This is accomplished by mapping the original intensity levels to new levels based on the cumulative distribution function (CDF) of the histogram.
+
+$$T(i) = \lfloor (L - 1) \sum_{j=0}^{i} p_j \rfloor$$
+
+where:
+
+- $p_j = h_j / N$ is the probability of intensity $j$,
+- $L$ is the number of intensity levels (e.g., 256 for 8-bit images).
+
+This technique will convert a compact histogram into a more spread-out one, but there will be gaps in the output histogram as it cannot create new distinct intensity levels.
+
+#### Histogram Matching
+
+**Histogram matching** is a technique that transforms the histogram of an input image $I_1$ to match a specified the one of a target image $I_2$. This is useful for applications such as exposure normalization, style transfer, and improving compositing consistency.
+
+This is done by estimating a mapping $i' = T(i)$ such that the cumulative distribution function (CDF) $F$ of the source image $I_1$ aligns with the target CDF $G$ of $I_2$, i.e., $G(i') \approx F(i)$. This can be expressed as:
+
+$$i' = G^{-1}(F(i))$$
+
+### Linear Filters
+
+**Linear filters** are a type of transformation that computes the output pixel value as a function of the input pixel values in a local neighborhood.
+
+$$G(r, c) = T_U[I](r, c)$$
+
+where:
+
+- $I$ is the input image,
+- $G$ is the output image,
+- $U_{r,c}$ is the neighborhood around pixel $(r, c)$ ($\{I(r + u, c + v) : (u, v) \in U\}$),
+- $T_U$ is the transformation applied to the neighborhood.
+
+#### Correlation
+
+**Correlation** is a linear operation that computes the dot product between a local neighborhood of the image and a kernel $w$ of the same size. It is defined as:
+
+$$T[I](r, c) = (I \otimes w)(r, c) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} w(u, v) \, I(r + u, c + v)$$
+
+#### Normalized Cross-Correlation
+
+Using raw correlation as a template matcher fails on bright regions because large pixel values can dominate the correlation result.
+
+**Normalized (Zero) Cross-Correlation (NCC)** is a similarity measure that normalizes the correlation by the local mean and standard deviation of the patches. The NCC between two equal-sized patches $A$ and $B$ lies in $[-1, 1]$ and is invariant to mean intensity shifts:
+
+$$\text{NCC}(A, B) = \frac{N(A, B)}{\sqrt{N(A, A)\, N(B, B)}}, \qquad N(A, B) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} (A(u, v) - \bar{A})(B(u, v) - \bar{B})$$
+
+##### Integral Image
+
+**Integral image** $S$ is a technique that stores cumulative sums of pixel values to allow for rapid computation of local means and sums over rectangular regions. It is defined as:
+
+$$S(x, y) = \sum_{r \le y,\, c \le x} I(r, c)$$
+
+Any rectangular sum can be computed in constant time using as:
+
+$$\sum_{y_1 \le r \le y_2,\, x_1 \le c \le x_2} I(r, c) = S(x_2, y_2) - S(x_2, y_1) - S(x_1, y_2) + S(x_1, y_1)$$
+
+### Convolution
+
+**Convolution** is a linear operation similar to correlation, but it flips the kernel before computing the dot product. It is defined as:
+
+$$(I \oplus w)(r, c) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} w(u, v)\, I(r - u, c - v) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} I(r + u, c + v)\, w(-u, -v)$$
+
+To work with the edges of the image, padding is often applied to the input image, adding a border of zeros or replicating the edge pixels. This allows the convolution to be computed for all pixels in the original image, but can introduce artifacts at the borders.
+
+Convolution can be used for smoothing ($\frac{1}{9}$ or $\frac{1}{25}$) or normalization (Gaussian) filters:
+
+$$H_{\sigma}(x, y) = \frac{1}{2\pi\sigma^2} \exp\!(-\frac{x^2 + y^2}{2\sigma^2})$$
+
+**Properties:**
+
+- **Linearity**: $((\lambda I_1 + \mu I_2)\otimes w) = \lambda(I_1\otimes w) + \mu(I_2\otimes w)$.
+- **Associativity & distributivity**: $f\otimes(g\otimes w) = (f\otimes g)\otimes w$ and $f\otimes(g+w) = f\otimes g + f\otimes w$.
+- **Commutativity**: $f\otimes g = g\otimes f$.
+- **Shift invariance**: $(I(\cdot - r_0, \cdot - c_0)\otimes w)(r, c) = (I\otimes w)(r - r_0, c - c_0)$.
+
+### Image Derivatives
+
+A derivative is a linear operator that measures the rate of change of a function:
+
+$$\frac{\partial f(x_n)}{\partial x} = \lim_{\epsilon \to 0} \frac{f(x_n + \epsilon) - f(x_n)}{\epsilon} \approx \frac{f(x_{n+1}) - f(x_n)}{\Delta x}$$
+
+This is 1D approximation is equivalent to a convolution with the kernel $[1, -1]$ (or $[1, 0, -1]$ for a centered difference).
+
+For 2D images, the partial derivatives along the $x$ and $y$ axes can be computed using convolution with the following kernels:
+
+- **Prewitt**: $h_x = \begin{bmatrix} 1 & 0 & -1 \\ 1 & 0 & -1 \\ 1 & 0 & -1 \end{bmatrix}$, $h_y = \begin{bmatrix} 1 & 1 & 1 \\ 0 & 0 & 0 \\ -1 & -1 & -1 \end{bmatrix}$.
+
+- **Sobel**: $h_x = \begin{bmatrix} 1 & 0 & -1 \\ 2 & 0 & -2 \\ 1 & 0 & -1 \end{bmatrix}$, $h_y = \begin{bmatrix} 1 & 2 & 1 \\ 0 & 0 & 0 \\ -1 & -2 & -1 \end{bmatrix}$.
+
+The gradient vector $\nabla I(r, c) = [\nabla I_x(r, c), \nabla I_y(r, c)]^T$ points along the steepest intensity change (orthogonal to an edge contour), with magnitude and orientation:
+
+$$|\nabla I| = \sqrt{(I \oplus d_x)^2 + (I \oplus d_y)^2}, \qquad \angle \nabla I(r, c) = \operatorname{atand} (\frac{\nabla I_y(r, c)}{\nabla I_x(r, c)})$$
+
+#### Second-Order Derivatives
+
+The discrete **Laplacian** sums second-order finite differences and is linear (convolutional):
+
+$$\nabla^2 I = \frac{\partial^2 I}{\partial x^2} + \frac{\partial^2 I}{\partial y^2} \approx I(x+1, y) + I(x-1, y) + I(x, y-1) + I(x, y+1) - 4I(x, y)$$
+
+The kernel for the Laplacian invariant to 90° rotations is:
+
+$$h_{\nabla^2} = \begin{bmatrix} 0 & 1 & 0 \\ 1 & -4 & 1 \\ 0 & 1 & 0 \end{bmatrix}$$
+
+For 45° rotations, the kernel is:
+$$h_{\nabla^2} = \begin{bmatrix} 1 & 1 & 1 \\ 1 & -8 & 1 \\ 1 & 1 & 1 \end{bmatrix}$$
+
+This highlights regions of rapid intensity change, which correspond to edges. By adding a scaled version of the Laplacian back to the original image, we can perform **image sharpening**:
+
+$$G(r, c) = I(r, c) + k[\nabla^2 I(r, c)]$$
+
+### Edge Detection
+
+An **edge detector** is a filter that highlights regions of rapid intensity change, which correspond to edges in the image.
+
+To be a good edge detector, it should satisfy three criteria:
+
+- **Good detection**: minimize false positives and false negatives.
+- **Good localization**: accurately locate the true edge positions.
+- **Single response**: produce a single response at each edge location.
+
+The magnitude of the gradient $|\nabla I|$ is a simple edge detector, but it is sensitive to noise and may produce multiple responses along an edge.
+
+#### Canny Edge Detector
+
+Designed for good detection, localization, and single-response edges, Canny's pipeline has three stages:
+
+1. **Gaussian smoothing & gradients**: Perform noise reduction with a Gaussian filter, then compute the image gradients using a filter that is the derivative of a Gaussian. Than compute the gradient magnitude and quantized orientation, performing a threshold on the magnitude.
+
+2. **Non-maximum suppression**: By reaching the local maxima of the gradient magnitude (the point with the highest value has the highest probability of being an edge). Once this point is found, is possible to search in the direction orthogonal to the gradient to find other points that are part of the edge. This allows to thin the edges and keep only the strongest responses.
+
+3. **Hysteresis thresholding**: This is a way to find new starting points for edge or preserve connectivity. It's done by defining two thresholds `Low` and `High`:
+    - If a pixel's gradient magnitude is above `High`, it's a `edge-pixel`.
+    - If a pixel's gradient magnitude is below `Low`, it's discarded.
+    - If a pixel's gradient magnitude is in the range `[Low, High]`, it's declared a `edge-pixel` only if it's directly connected to another `edge-pixel` or connected connected via pixels between `Low` and `High`.
+
+### Non-Linear Filters
+
+**Non-linear filters** compute the output pixel value as a non-linear function of the input pixel values in a local neighborhood.
+
+An example is the **median filter**, which replaces each pixel with the median of its neighborhood. This is particularly effective at removing impulsive noise (salt-and-pepper noise) while preserving edges better than linear smoothing filters.
+
+### Morphological Operations
+
+Morphological operations are fundamental tools in image processing that operate on the shape of objects in an image.
+
+They are typically applied to binary images $I \in \{0, 1\}^{R \times C}$ that support Boolean operations (NOT, union, intersection, XOR).
+
+The basic morphological operations are defined using a binary mask $U$ that defines the neighborhood for the operation. The most common operations are:
+
+- **Erosion**: replaces each pixel with the neighbourhood minimum that shrinks boundaries and removes small objects.
+- **Dilation**: replaces each pixel with the neighbourhood maximum that expands boundaries and fills small holes.
+- **Opening**: erosion followed by dilation; smooths contours and removes small foreground connections.
+- **Closing**: dilation followed by erosion; bridges narrow breaks and fills small holes.
