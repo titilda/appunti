@@ -563,6 +563,115 @@ Once we have derived the Ising Hamiltonian, there are many ways to solve the pro
 
 There is another option, which is to use quantum annealers, which are the quantum ASIC equivalent (fused into an _analog_ quivalent for quantum computers), that are purposely built only to find the ground state of Ising Hamiltonians. Quantum annealers can build the Ising Hamiltonian automatically, provided the $Q$ matrix.
 
+# Variational Quantum Algorithm
 
+A **Variational Quantum Algorithm** is a Variational Algorithm which exploits the interaction between a quantum computer and a classical one: the quantum part is keps as short as possible and execution so that it can be run safely, obtaining some results that will be analyzed in a classical way, before calling a quantum operation again, in an iterative fashion.
+
+Given two qubits, if we are able to perform any arbitrary rotation, followed by a CNOT, followed by another arbitrary rotation, we are able to get to any wanted output. From the hardware point of view, rotations are really easy to implement; moreover, it is not needed to have rotation by all three axis implemented, $Z$ plus one between $X$ and $Y$ are enough.
+
+Those properties can be exploited to build a parametrizable hardware component (a.k.a. **ansatz**) from the available hardware primitives, like the one depicted in the image below, which depicts the **Hardware Efficient Ansatz**.
+
+<!-- TODO: non potremmo costruire dei gate compositi tipo risc vs- cisc? -->
+
+![Kuroiwa, Kohdai & Nakagawa, Yuya. (2021). Penalty methods for a variational quantum eigensolver. Physical Review Research. 3. 10.1103/PhysRevResearch.3.013197.](assets/hea.png)
+
+Ansatz cannot replace any gate: <!-- TODO: subtle difference, not well understood, check rec again, finishes @ ~40:29 -->
+
+In order to have the ansatz produce the desired output state, machine learning on a classical computer is used to _learn_ the best ansatz parameters.
+
+In this way, ansatz can be used for state preparation and for problems for which a quantum circuit does not exists yet <!-- TODO: non dobbiamo avere già la soluzione per trovare i parametri? Moreover, in che modo vengono usate per ridurre la profondità degli algoritmi? --> <!-- Assumo sostituendo pezzetti di circuito, solo che se questi funzionano su un limitato set di input, non è generalizzabile, non credo di aver capito -->
+
+Learning the parameters for an ansatz is an optimization problem. As with any optimization problem, it is subject to a number of problems, one of which being the **Barren Plateaus**, which is equivalent to the **vanishing gradient** problem described in [Artificial Neural Networks and Deep Learning](../Artificial%20Neural%20Networks%20and%20Deep%20Learning/index.html) and is solved exactly in the same way (proper parameter initialization, suitable ansatz and efficient optimizer).
+
+## Variational Quantum Eigensolver
+
+Variational Quantum Eigensolvers (VQEs) are used to find the smaller eigenvalue that satisfies the time-independent Schr&ouml;dinger equation. Those kind of computers are used to solve QUBO problems.
+
+Let $|\psi\rangle = |\psi(\theta)\rangle$ be the output of a parametrized ansatz parametrized with parameters $\theta$.
+
+The algorithm used in VQEs is based on the **Rayleigh-Ritz Variational Principle**, according to which
+
+$$
+\langle \psi|H|\psi \rangle \le \lambda_{min} \quad \forall \psi \in \mathbb{C}^{2^n}
+$$
+
+Moreover, there is a $|\psi_{min}\rangle$ s.t. $\langle \psi_{min}|H|\psi_{min} \rangle = \lambda_{min}$, therefore finding $|\psi_{min}\rangle$ is equivalent to finding the minimum eigenvalue for $H$.
+
+The VQE iteration is trivial: first a quantum state $|\psi(\theta)\rangle$ is generatated through an ansatz, then another part of the quantum circuit evaluates $\langle \psi(\theta)|H|\psi(\theta) \rangle$. This happens multiple times, in order to be able to correctly approximate $\sigma_x$, $\sigma_y$ and $\sigma_z$. Those values are sent to the classical optimizer in order to update $\theta$ and the process is repeated.
+
+## Quantum Approximate Optimization Algorithms
+
+Quantum Approximate Optimization Algorithms (QAOAs) are aspecial case of combinatorial optimization solvers. The idea is to have a solver able to digest problems more generic than QUBOs, with the tradeoff of losing the knowledge about the problem structure which efficient classical solvers use. We want a method that can be easily used even by people who think that an Hamiltonian is something that belongs to [Sir Lewis Hamilton](https://en.wikipedia.org/wiki/Lewis_Hamilton).
+
+This is more like an heurostic solver: it can give a decent solution way faster than any other more precise algorithm.
+
+In order to build a QAOA, we need a **Cost Hamiltonian** (the Hamiltonian whose ground state corresponds to the problem solution) and a **Mixer Hamiltonian** (that is used to explore the space of all possible quantum states, has to create superposition). The VQA is depicted in the following image.
+
+![Bengtsson, A., Vikståhl, P., Warren, C., Svensson, M., Gu, X., Kockum, A. F., Krantz, P., Križan, C., Shiri, D., Svensson, I.-M., Tancredi, G., Johansson, G., Delsing, P., Ferrini, G., & Bylander, J. (2020). Improved Success Probability with Greater Circuit Depth for the Quantum Approximate Optimization Algorithm. Physical Review Applied, 14(3), 034010. https://doi.org/10.1103/PhysRevApplied.14.034010](assets/qaea.png)
+
+Note the uniform superposition at the start.
+
+<!-- TODO ma se abbiamo la cost, non è esattamente la stessa cosa del VQE? Mica la premessa era "questo è semplice"? -->
+
+Any unitary can be expressed as a function of an Hamiltonian:
+
+$$
+U = e^{-i \alpha H}
+$$
+
+hence the exponents in the blocks in the image.
+
+We denote with $H_C$ the Cost Hamiltonian ($\hat C$ in the image) and with $H_M$ the Mixer Hamiltonian ($\hat B$ in the image).
+
+After the uniform superposition, the circuit is composed by alternating a cost operator and a mixer operator.
+
+The cost operator is expressed as
+
+$$
+U_C(\gamma_i) = e^{-i \gamma_i H_C}
+$$
+
+and the mixing operator is expressed as
+
+$$
+U_M = e^{-i \beta_i H_M} \qquad H_M = \sum_j \sigma_X^j
+$$
+
+where $\sigma_X^j$ means that we apply the $\sigma_X$ operator to the j-th qubit (and identity to all the others). Basically, $H_M$ is an operator that applies the same rotation to all qubits in parallel.
+
+Usually, implementation of the cost operator involves a sum of tensor products of the identity and the Pauli operators.
+
+<!-- TODO: ma pure qui, cosa caspita prendiamo il qubo che nemmeno abbiamo risolto prima e lo usiamo come esempio per il coso che dovrebbe risolvere roba più generale del qubo? -->
+
+Given a general QUBO problem ($\argmin y = x^T Q x$), we rewrite it, converting binary variables to spin variables, using the $s = 2x - 1$ equivalence:
+
+$$
+\argmin y = c + \sum_i S_{i,i} s_i + \sum_{j \gt i} S_{i,j} s_i s_j
+$$
+
+<!-- TODO: S==Q? Non è specificato -->
+where $S$ is the coefficient matrix from the QUBO problem and $c$ is a constant.
+
+After that, we replace the spin operator with the Pauli-Z operator, to obtain the Cost Hamiltonian: <!-- TODO: la costante che fine ha fatto??? -->
+
+$$
+H_C = \sum_i S_{i,i} \sigma_Z^i + \sum_{j \gt i} S_{i,j} \sigma_Z^i \sigma_Z^j
+$$
+
+It can be easily demnstrated that $H_C$ is diagonal and that it enumerates the energies associated to all possible states.
+
+<!-- TODO: nella rec dice che nel QUBO abbiamo nascosto la struttura del problema. Che QAOA sia per QUBO specificamente??? -->
+
+If the Cost Hamiltonian is really expensive to exlicitely compute, the computation of the cost unitary and the circuit is even worse. We jump straight to the pre-built ansatz structure:
+
+1. First we apply a Z rotation to all qubits (corresponding to the diagonal terms);
+2. then, for each $(i, j) : S_{i,j} \ne 0$, the circuit below is appended to the algorithm; ![](assets/rot.png)
+3. finally, the Mixing Hamiltonian is appended, consisting of a layer of Z rotations, applied to all qubits.
+  
+<!-- TODO: questo vuol dire che la roba dellos tep 2 è riordinabile? E che non conta l'ordine in cui i pezzettini vengono appesi? -->
+
+The final 1-layer ansats looks like this:
+
+![](assets/ansatz.png)
 
 _To be continued_
