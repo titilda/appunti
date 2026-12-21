@@ -462,3 +462,52 @@ where:
 
 - $x_{t-m}$ are the exogenous values at time $t-m$.
 - $\beta_1, \dots, \beta_r$ are the regression coefficients for the exogenous regressors.
+
+### Prophet
+
+Meta's **Prophet** is a forecasting tool that treats forecasting as additive curve-fitting:
+
+$$y(t) = g(t) + s(t) + h(t) + \epsilon_t$$
+
+**Growth $g(t)$:**
+
+This function models the trend of the time series. There can be *changepoints* $a(t)^T$ detected automatically or specified manually, where the trend can change abruptly. The growth can be defined piecewise. The growth function can be modeled as:
+
+- Linear growth: $g(t) = (k + a(t)^T \delta) t + (m + a(t)^T \gamma)$
+- Logistic growth: $g(t) = \frac{C(t)}{1 + \exp(-(k + a(t)^T \delta)(t - (m + a(t)^T \gamma)))}$ where $C(t)$ prevents infinite grow or negative values.
+
+**Seasonality $s(t)$:**
+
+This function models the periodic patterns in the time series. Prophet uses Fourier series to model seasonality, which allows for flexible and smooth seasonal patterns. The seasonality can be defined as:
+
+$$s(t) = \sum_{n=1}^{N} [a_n \cos(2\pi n t / P) + b_n \sin(2\pi n t / P)]$$
+
+where:
+
+- $P$ is the period of the seasonality (e.g., 365.25 days for yearly seasonality)
+- $N$ is the number of Fourier terms used to capture the seasonal patterns.
+
+**Holidays & regressors $h(t)$:**
+
+This function models the effects of holidays and special events on the time series. Prophet allows users to specify a list of holidays and their effects on the forecast. The holiday effects can be modeled as:
+
+$$h(t) = \sum_{i=1}^{H} \beta_i Z_i(t)$$
+
+where:
+
+- $Z_i(t)$ is a binary indicator for the $i$-th holiday at time $t$
+- $\beta_i$ is the effect of the $i$-th holiday
+
+### Deep Learning Time Series Forecasting
+
+Traditional time series forecasting methods have problem dealing with:
+
+- Forecasting many individual or grouped time series
+- Learn a global model
+- Cold start problem (no historical data for new series)
+
+Deep learning models can deal with these problems. One of the first solution was **DeepAR**, which uses an autoregressive recurrent neural network (RNN) to model a global model for all the time series trained on data from multiple series.
+
+Thanks to this approach the model can deal with cold start problems and with a Monte Carlo sampling approach it can produce probabilistic forecasts.
+
+This model uses LSTM cells to capture long-term dependencies to predict the parameters of a probability distribution for the next time point.
