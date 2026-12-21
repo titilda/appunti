@@ -56,6 +56,8 @@ A **window** is a finite view over an unbounded stream, which can be defined by 
 - **Hopping window:** Windows of fixed size advancing by a fixed stride/interval, which may overlap (when stride is smaller than size) or leave gaps.
 - **Session window:** Windows that group events based on activity, where a new window starts with the first event and it remains open until a period of inactivity (gap) is detected.
 
+![Comparison of tumbling, hopping, and session streaming windows](assets/streaming-windows.drawio.svg)
+
 ### Performance Metrics
 
 The performance of a streaming system is measured by:
@@ -220,7 +222,9 @@ A partition can be replicated across multiple brokers for durability, with one b
 
 Multiple consumers can form a **consumer group** over a topic so each partition in the group is assigned to one consumer at a time, enabling parallel consumption.
 
-Producers can buffer messages until a batch is full (`batch.size`) or a timer expires(`linger.ms`) and send all the buffered messages.
+Producers can buffer messages until a batch is full (`batch.size`) or a timer expires (`linger.ms`) and send all the buffered messages.
+
+![Apache Kafka architecture with producers, partitioned replicated topic logs, and a consumer group](assets/kafka-architecture.drawio.svg)
 
 ## Apache Spark
 
@@ -230,9 +234,11 @@ Spark is based on **transformations** (lazy operations that define a new RDD fro
 
 Spark uses **Resilient Distributed Datasets (RDDs)** as the abstraction for distributed data, which are immutable, partitioned collections of objects that can be processed in parallel across a cluster. RDDs track their **lineage** (the transformation graph) to recompute lost partitions.
 
+![Narrow transformations without shuffle vs wide transformations requiring a shuffle](assets/spark-narrow-vs-wide.drawio.svg)
+
 A cluster is made up of a **Driver** (running the application) and **Executors** (running tasks on cluster nodes). Each executor has a number of **slots** (cores/CPUs) that can run tasks in parallel. The driver optimizes the DAG and schedules tasks on executors. Intermediate RDDs can be cached in memory via `.cache()` to avoid recomputation across repeated actions.
 
-**DataFrames** are a higher-level abstraction built on top of RDDs that provide named columns and a schema (can be queried like SQL). DataFrames are compiled through the **Catalyst** optimizer, which transforms an unresolved plan into a logical plan, optimizes it, and generates physical plans via a cost model that is than converted into RDDs. DataFrames are stored using the **Tungsten** binary row format for efficient memory usage.
+**DataFrames** are a higher-level abstraction built on top of RDDs that provide named columns and a schema (can be queried like SQL). DataFrames are compiled through the **Catalyst** optimizer, which transforms an unresolved plan into a logical plan, optimizes it, and generates physical plans via a cost model that is then converted into RDDs. DataFrames are stored using the **Tungsten** binary row format for efficient memory usage.
 
 ### Spark Structured Streaming Model
 
@@ -248,15 +254,260 @@ The output mode determines how the result table is written to the sink after eac
 
 ### Windowing and Watermarking
 
-Sparks allow to create windows over event-time streams to perform aggregations and joins over finite subsets of data. Windows can be defined by time or event count, and can be **tumbling**, **hopping**, or **session** windows.
+Spark allows creating windows over event-time streams to perform aggregations and joins over finite subsets of data. Windows can be defined by time or event count, and can be **tumbling**, **hopping**, or **session** windows.
 
-In an asyncronous streaming system, events can arrive out-of-order due to network delays. To handle this, Spark uses **watermarking**  (`.withWatermark("ts", delay)`) to introduce a threshold $T$ for how late events can arrive and still be considered for processing.
+In an asynchronous streaming system, events can arrive out-of-order due to network delays. To handle this, Spark uses **watermarking** (`.withWatermark("ts", delay)`) to introduce a threshold $T$ for how late events can arrive and still be considered for processing.
 
 The system tracks the maximum event time $M$ seen so far and the events track the event time $E$. If $M - E < T$, the event is considered on-time and is processed, otherwise it is dropped as too late.
 
+![Spark Structured Streaming event-time watermarking accepting on-time events and dropping late ones](assets/spark-watermarking.drawio.svg)
+
 ### Spark Streaming Joins
 
-Sparks supports joins over streaming DataFrames with some constrains:
+Spark supports joins over streaming DataFrames with some constraints:
 
 - **Stream-to-stream joins:** Correlate two streaming DataFrames (including self-joins to express temporal sequence/window conditions), using watermarks and time constraints to bound join state and allow outer joins.
 - **Stream-to-static joins:** Joining a streaming DataFrame with a static DataFrame is stateless and supports only `inner` and `left_outer` joins (not `right_outer` or full `outer`).
+
+## Streaming Data Science
+
+Classical machine learning assumes data is *independent and identically distributed (i.i.d.)*, an assumption that breaks down in evolving streams where changes degrade model accuracy. Non-identical distributions appear as **drifts** (non-stationarity / temporal distribution shifts), while non-independent data exhibits **temporal dependence**.
+
+## Time Series Analytics
+
+A **time series** is a sequence of observations on one or more quantitative variables collected regularly over time. The data collected has a **temporal dependency**, meaning that the value of a variable at time $t$ depends on its past values.
+
+Events stream are *irregular* as they are observation of the phenomena of interest that can be fired at random interval.
+
+### Stationarity
+
+**Stationarity** is a property of a time series where its statistical properties (mean, variance, autocorrelation) do not change over time.
+
+A stochastic process $\{X_t\}$ is **strictly (strongly) stationary** if its unconditional joint cumulative distribution function is invariant under time shifts:
+
+$$F_X(t_1, \dots, t_k) = F_X(t_{1+\tau}, \dots, t_{k+\tau}) \forall \tau, k$$
+
+Usually data present non-stationary behaviors like:
+
+- **Trend:** A long-term increase or decrease in the mean of the series.
+- **Seasonality:** A repeating pattern in the series that occurs at regular intervals.
+
+The perfect stationary series is the **white noise**, which is a sequence of independent and identically distributed random variables with zero mean and constant variance.
+
+#### Stationarity Testing
+
+It's possible to test the stationarity of a time series using the **unit root test**, null which check whether the value of the series is dependent on its past values plus some random noise:
+
+$$y_t = \phi y_{t-1} + \epsilon_t$$
+
+where $\epsilon_t$ is a white noise process. If $\phi \ge 1$, the series has a unit root and is non-stationary as there is an accumulation of shocks, while if $|\phi| < 1$, the series is stationary as the effects of past shocks decay over time.
+
+There are two main approaches to test for stationarity:
+
+##### Augmented Dickey-Fuller (ADF)
+
+The **Augmented Dickey-Fuller (ADF)** suppose that the series is non-stationary (**null hypothesis** $H_0$) and tests if can be described as a random walk, meaning that it has a unit root, or as a mean-reverting process (stationary).
+
+The null hypothesis is rejected if the `p-value` is less than the significance level (usually 0.05), meaning that the series is stationary.
+
+##### Kwiatkowski-Phillips-Schmidt-Shin (KPSS)
+
+The **Kwiatkowski-Phillips-Schmidt-Shin (KPSS)** test suppose that the series is stationary (**null hypothesis** $H_0$) and tests if can be described as a stationary process around a deterministic trend.
+
+The null hypothesis is rejected if the `p-value` is less than the significance level (usually 0.05), meaning that the series is non-stationary.
+
+### Decomposition
+
+Decomposition is the process of breaking down a time series into its main components, such as trend $m_t$, seasonality $s_t$, and residual components $Y_t$.
+
+The model can be:
+
+- **Additive:** $X_t = m_t + s_t + Y_t$, where the seasonal component is independent of the trend.
+- **Multiplicative:** $X_t = m_t \cdot S_t \cdot Y_t$, where the seasonal component is proportional to the trend.
+
+#### Trend & Seasonality Removal
+
+There are three main methods to remove the trend and the seasonality from a time series:
+
+##### Differencing
+
+The **differencing** method is used to remove the trend and the seasonality from a time series by taking the difference between consecutive observations.
+
+**To remove the trend:**
+
+Take the difference between consecutive observations to remove linear trends ($d_t = x_t - x_{t-1}$). For polynomial trends of degree $n$, $n$ differences are required.
+
+**To remove the seasonality:**
+
+Take the difference between observations separated by the seasonal period ($S_t = x_t - x_{t-d}$) to remove seasonal patterns.
+
+##### Model Fitting
+
+The **model fitting** method is used to remove the trend and the seasonality from a time series by fitting a model to the data and subtracting the fitted values from the original series.
+
+**To remove the trend:**
+
+Fit a polynomial regression model to the data and subtract the fitted values from the original series.
+
+**To remove the seasonality:**
+
+Fit a model to the seasonal component using sine and cosine functions and subtract the fitted values from the original series.
+
+$$X_t = (\beta_0 + \beta_1 t + \beta_2 t^2 + \dots) + [\sum_{j=1}^k (a_j \cos(\lambda_j t) + \gamma_j \sin(\lambda_j t))] + Y_t$$
+
+##### Filtering
+
+The **filtering** method is used to remove the trend and the seasonality from a time series by applying a filter to the data.
+
+**To remove the trend:**
+
+Estimate the trend using a centered moving average $\hat{m}_t$ and subtract it from the original series.
+
+$$\hat{m}_t = \begin{cases}
+  \frac{x_{t-q} + x_{t-q+1} + \dots + x_{t+q-1} + x_{t+q}}{d} & \text{if } d \text{ is odd} \\
+  \frac{0.5 x_{t-q} + x_{t-q+1} + \dots + x_{t+q-1} + 0.5 x_{t+q}}{d} & \text{if } d \text{ is even}
+\end{cases}$$
+
+**To remove the seasonality:**
+
+Estimate the seasonal component using periodic averages and subtract it from the original series:
+
+- Divide the detrended values into slices of length $d$ (the seasonal period).
+- Compute the average of each slice $w_k$
+- Compute the seasonal component value $s_k = w_k - \frac{1}{d}\sum_{j=1}^d w_j$ and ensure that they add to zero.
+- Replace the seasonal component values in the original series with the corresponding $s_k$ values.
+
+### Forecasting
+
+**Forecasting** is the process of predicting future values of a time series based on its past values. The process can be described as:
+
+```mermaid
+flowchart LR
+  A[Historical Data] --> B[Decomposed Components]
+  B --> C[Residual Component]
+  C --> D[Prediction of Residual]
+  D --> E[Recomposition of Components]
+  E --> F[Predicted Time Series]
+```
+
+#### Basic Forecasting Methods
+
+Some forecasting methods for the prediction of the residual are:
+
+- **Naïve:** Repeat the last observation
+  $$\hat{y}_{t+1} = y_t$$
+
+- **Global Average:** Use the average of all past observations
+  $$\hat{y}_{t+1} = \frac{1}{N}\sum y_i$$
+
+- **Last-$k$ Average:** Use the average of the last $k$ observations
+  $$\hat{y}_{t+1} = \frac{1}{k}\sum_{i=0}^{k-1} y_{t-i}$$
+
+- **Exponential Smoothing:** Use a weighted average of past observations with exponentially decreasing weights $\alpha$ (forgetting factor, $0 < \alpha < 1$, usually $\alpha = 2 / (\text{span} + 1)$):
+  $$\hat{y}_{t+1} = \alpha y_t + (1 - \alpha)\hat{y}_t$$
+
+- **Holt Linear Method:** Use exponential smoothing with a trend component $b_t$:
+    - Level: $l_t = \alpha y_t + (1 - \alpha)(l_{t-1} + b_{t-1})$
+    - Trend: $b_t = \beta(l_t - l_{t-1}) + (1 - \beta)b_{t-1}$
+    - Linear forecast: $\hat{y}_{t+h} = l_t + h b_t$
+    - Exponential forecast: $\hat{y}_{t+h} = l_t (b_t)^h$
+
+- **Holt-Winters Method:** Use Holt's linear method with a seasonal component $s_t$:
+    - Level: $l_t = \alpha(y_t - s_{t-d}) + (1 - \alpha)(l_{t-1} + b_{t-1})$
+    - Trend: $b_t = \beta(l_t - l_{t-1}) + (1 - \beta)b_{t-1}$
+    - Seasonality: $s_t = \gamma(y_t - l_{t-1} - b_{t-1}) + (1 - \gamma)s_{t-d}$
+    - Forecast: $\hat{y}_{t+h} = l_t + h b_t + s_{t+h-d}$
+
+#### ARMA Models
+
+The predictability of a model depends on the **temporal dependence** of the series, which can be measured:
+
+- **Autocorrelation (ACF)**: Measures the correlation between a time series $X_t$ and its lagged values $X_{t-k}$.
+- **Partial autocorrelation (PACF)**: Measures the correlation between $X_t$ and $X_{t-k}$ after removing the effects of intermediate lags $X_{t-1}, \dots, X_{t-k+1}$.
+
+There are two basic types of models for time series forecasting:
+
+- **Autoregressive (AR) models:** The current value of the series is a linear combination of its past $p$ values and a random error term (cut-off PACF after lag $p$):
+$$y_t = c + \sum_{i=1}^p \phi_i y_{t-i} + \epsilon_t$$
+
+- **Moving Average (MA) models:** The current value of the series is a linear combination of past $q$ random error terms (cut-off ACF after lag $q$):
+$$y_t = \sum_{j=1}^q \theta_j \epsilon_{t-j}$$
+
+Those two models can be combined into an **ARMA(p,q)** model:
+$$y_t = c + \sum_{i=1}^p \phi_i y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j}$$
+
+By adding a differencing operator $\Delta^d$ to the ARMA model, we get the **ARIMA(p,d,q)** model:
+$$\Delta^d y_t = c + \sum_{i=1}^p \phi_i \Delta^d y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j}$$
+
+where:
+
+- $\Delta^d y_t = y_t - y_{t-d}$ is the $d$-th order difference operator.
+
+To incorporate seasonality, we extend the ARIMA model to **SARIMA(p,d,q)(P,D,Q)S**:
+
+$$y_t = c + \sum_{i=1}^p \phi_i \Delta^d y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j} + \sum_{k=1}^P \Phi_k \Delta^D y_{t-Sk} + \sum_{l=1}^Q \Theta_l \epsilon_{t-Sl}$$
+
+where:
+
+- $S$ is the seasonal period.
+- $\Phi_1, \dots, \Phi_P$ are the seasonal autoregressive parameters.
+- $\Theta_1, \dots, \Theta_Q$ are the seasonal moving average parameters.
+- $D$ is the seasonal differencing order.
+
+In case of exogenous regressors, we can extend the SARIMA model to **SARIMAX(p,d,q,r)(P,D,Q)S**:
+
+$$y_t = c + \sum_{i=1}^p \phi_i \Delta^d y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j} + \sum_{k=1}^P \Phi_k \Delta^D y_{t-Sk} + \sum_{l=1}^Q \Theta_l \epsilon_{t-Sl} + \sum_{m=1}^r \beta_m x_{t-m}$$
+
+where:
+
+- $x_{t-m}$ are the exogenous values at time $t-m$.
+- $\beta_1, \dots, \beta_r$ are the regression coefficients for the exogenous regressors.
+
+### Prophet
+
+Meta's **Prophet** is a forecasting tool that treats forecasting as additive curve-fitting:
+
+$$y(t) = g(t) + s(t) + h(t) + \epsilon_t$$
+
+**Growth $g(t)$:**
+
+This function models the trend of the time series. There can be *changepoints* $a(t)^T$ detected automatically or specified manually, where the trend can change abruptly. The growth can be defined piecewise. The growth function can be modeled as:
+
+- Linear growth: $g(t) = (k + a(t)^T \delta) t + (m + a(t)^T \gamma)$
+- Logistic growth: $g(t) = \frac{C(t)}{1 + \exp(-(k + a(t)^T \delta)(t - (m + a(t)^T \gamma)))}$ where $C(t)$ prevents infinite grow or negative values.
+
+**Seasonality $s(t)$:**
+
+This function models the periodic patterns in the time series. Prophet uses Fourier series to model seasonality, which allows for flexible and smooth seasonal patterns. The seasonality can be defined as:
+
+$$s(t) = \sum_{n=1}^{N} [a_n \cos(2\pi n t / P) + b_n \sin(2\pi n t / P)]$$
+
+where:
+
+- $P$ is the period of the seasonality (e.g., 365.25 days for yearly seasonality)
+- $N$ is the number of Fourier terms used to capture the seasonal patterns.
+
+**Holidays & regressors $h(t)$:**
+
+This function models the effects of holidays and special events on the time series. Prophet allows users to specify a list of holidays and their effects on the forecast. The holiday effects can be modeled as:
+
+$$h(t) = \sum_{i=1}^{H} \beta_i Z_i(t)$$
+
+where:
+
+- $Z_i(t)$ is a binary indicator for the $i$-th holiday at time $t$
+- $\beta_i$ is the effect of the $i$-th holiday
+
+### Deep Learning Time Series Forecasting
+
+Traditional time series forecasting methods have problem dealing with:
+
+- Forecasting many individual or grouped time series
+- Learn a global model
+- Cold start problem (no historical data for new series)
+
+Deep learning models can deal with these problems. One of the first solution was **DeepAR**, which uses an autoregressive recurrent neural network (RNN) to model a global model for all the time series trained on data from multiple series.
+
+Thanks to this approach the model can deal with cold start problems and with a Monte Carlo sampling approach it can produce probabilistic forecasts.
+
+This model uses LSTM cells to capture long-term dependencies to predict the parameters of a probability distribution for the next time point.
