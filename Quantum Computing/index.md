@@ -28,10 +28,10 @@ $$
 
 $a$ and $b$ are called **amplitudes** while their quare are called **probabilities**.
 
-Another useful basys is the **Hadamard basis**:
+Another useful basis is the **Hadamard basis**:
 
 $$
-|+\rangle = \frac{1}{\sqrt{2}}\begin{pmatrix} 1 \\ 1 \end{pmatrix} \in \mathbb{C}^2 \qquad |-\rangle = \frac{1}{\sqrt{2}}\begin{pmatrix} 1 \\ -1 \end{pmatrix} \in \mathbb{C}^2
+|+\rangle = \frac{1}{\sqrt{2}}\begin{pmatrix} 1 \\ 1 \end{pmatrix} \in \mathbb{C}^2 = \frac{1}{\sqrt{2}}(|0\rangle + |1\rangle) \qquad |-\rangle = \frac{1}{\sqrt{2}}\begin{pmatrix} 1 \\ -1 \end{pmatrix} \in \mathbb{C}^2 = \frac{1}{\sqrt{2}}(|0\rangle - |1\rangle)
 $$
 
 A qubit-measurment device always returns the measurement result in it's own basis. After the measurement has been performed, the qubit state collapse to the measured state.
@@ -40,13 +40,13 @@ This means that quantum mechanics allows us to perform fun party tricks like [th
 
 As we saw earlier, a qubit can be described with two complex numbers (four different real numbers): with this property, it is possible to encode lots of information (a.k.a. **prepare the state**) into a qubit amplitudes. The problem lies in the fact that it is impossible to measure them and that we cannot clone a qubit.
 
-Two qubits that only differs by a **global phase factor** carry the same information.
+Two states that only differs by a **global phase factor** carry the same information.
 
 The **Bloch sphere** is the space where all possible qubits lies.
 
 ![By <a href="//commons.wikimedia.org/w/index.php?title=User:Notezik&amp;action=edit&amp;redlink=1" class="new" title="User:Notezik (page does not exist)">Notezik</a> - <span class="int-own-work" lang="en">Own work</span>, <a href="http://creativecommons.org/publicdomain/zero/1.0/deed.en" title="Creative Commons Zero, Public Domain Dedication">CC0</a>, <a href="https://commons.wikimedia.org/w/index.php?curid=179712998">Link</a>](assets/bloch.png)
 
-On the Bloch sphere, two orthogonal qubits are aligned on the same direction with opposite orientations. On the $z$ axis there is the standard basis, on the $x$ axis there is the Hadamard basis and on the $y$ axis there is the $\{ |i\rangle, |-i\rangle }$ basis.
+On the Bloch sphere, two orthogonal qubits are aligned on the same direction with opposite orientations. On the $z$ axis there is the standard basis, on the $x$ axis there is the Hadamard basis and on the $y$ axis there is the $\{ |i\rangle, |-i\rangle \}$ basis.
 
 In **spherical coordinates**, a qubit can be rewritten as
 
@@ -74,7 +74,23 @@ Single qubit gates, as the name implies, work on a single qubit.
 
 ::: {.callout .callout-note title="Note"}
 In order to create superposition from base states, all elements of a gate must be non null.
+
+<!-- TODO: proof -->
 :::
+
+::: {.callout .callout-note title="Note"}
+A gate is always unitary, otherwise stuff breaks.
+
+::: {.collapsible title="Proof"}
+Let $U$ be a generic gate and $|x\rangle$ and $|y\rangle$ two orthonormal states.
+
+After the application of $U$, orthonormality must be preserved, so if $|x'\rangle = U|\rangle$ and $|y'\rangle = U|y\rangle$, it must be that $\langle x'|y' \rangle = 0$ and $\langle x'|x' \rangle = \langle y'|y' \rangle = 1$.
+
+Plugging in the definitions of $|x'\rangle$ and $|y'\rangle$, it follows that $\langle x|U^HU|y \rangle = 0$ and $\langle x|U^HU|y \rangle = 1$, which are true if and only if $U$ is unitary.
+:::
+:::
+
+<!-- TODO: series and parallel configurations -->
 
 ### Identity gate
 
@@ -86,34 +102,45 @@ I = \begin{bmatrix}
 \end{bmatrix}
 $$
 
-### Pauli-X gate
-
-The **Pauli-X gate** (a.k.a. **NOT gate**) performs a rotation around the $x$ axis by $\pi$ radians. Practically, the amplitudes of the qubit are flipped. It is represented by
-
-$$
-X = \begin{bmatrix}
-  0 & 1 \\ 1 & 0
-\end{bmatrix}
-$$
-
 ### Pauli-Z gate
 
 The **Pauli-Z gate** (a.k.a. **phase flip gate**) performs a rotation around the $z$ axisby $\pi$ radians. Practically, the phase $\varphi$ of the qubit is flipped. It is represented by
 
 $$
-Z = \begin{bmatrix}
+\sigma_Z = Z = \begin{bmatrix}
   1 & 0 \\ 0 & -1
 \end{bmatrix}
 $$
+
+We notice that $Z|0\rangle = |0\rangle$ and that $Z|1\rangle = -|1\rangle$. In this last case, the $-1$ is a global phase factor (as it multiplies the entire expression) and can therefore be ignored (which is why, in single qubit systems, $Z$ is also equivalent to a `NOP`).
+
+The eigenvectors of the $Z$ gate are the computational basis/standard basis.
+
+### Pauli-X gate
+
+The **Pauli-X gate** (a.k.a. **NOT gate**) performs a rotation around the $x$ axis by $\pi$ radians. Practically, the amplitudes of the qubit are flipped. It is represented by
+
+$$
+\sigma_X = X = \begin{bmatrix}
+  0 & 1 \\ 1 & 0
+\end{bmatrix}
+$$
+
+The eigenvectors of the $X$ gate are the Hadamard basis (two superposition states on the $x$ axis).
 
 ### Pauli-Y gate
 
 The **Pauli-Y gate** performs a rotation around the $y$ axis by $\pi$ radians. It is represented by
 
 $$
-Y = \begin{bmatrix}
+\sigma_Y = Y = \begin{bmatrix}
   0 & -i \\ i & 0
 \end{bmatrix}
+$$
+
+The eigenvectors of $Y$ are another possible basis (consisting of two superposition states on the $y$ axis)
+$$
+|+i\rangle = \frac{1}{\sqrt{2}} (|0\rangle + i|1\rangle) \qquad |-i\rangle = \frac{1}{\sqrt{2}} (|0\rangle - i|1\rangle)
 $$
 
 ### Phase gate
@@ -121,7 +148,7 @@ $$
 The **phase gate** performs a rotation around the $z$ axis by $\pi / 2$ radians. It is represented by
 
 $$
-Y = \begin{bmatrix}
+S = \begin{bmatrix}
   1 & 0 \\ 0 & i
 \end{bmatrix}
 $$
@@ -136,15 +163,108 @@ H = \frac{1}{\sqrt{2}}\begin{bmatrix}
 \end{bmatrix}
 $$
 
+The eigenstates for $H$ are
+
+$$
+|v_\pm\rangle = \frac{1}{\sqrt{4 + 2 \sqrt 2}} \left( \left( 1 + \sqrt 2 \right) |0\rangle \pm |1\rangle \right)
+$$
+
+::: {.collapsible title="Proof"}
+Extraction of the eigenstates follows the standard procedure. The result is shaped like 
+
+$$
+v = \begin{pmatrix}
+  \left(1 \pm \sqrt 2 \right) t \\ t
+\end{pmatrix} \qquad \lambda = \pm 1
+$$
+
+We notice that we have one degree of freedom to fix. In order to find the value for $t$, we impose normalization, which results in the thesis.
+:::
+
 ## Eigenvectors of single qubit gates.
 
 The eigenvectors of a gate are always aligned (in the Bloch sphere) to the direction around which the rotation is applied by the same gate.
 
-_TODO_
+::: {.collapsible title="Proof"}
+Let $U$ be a unitary such that $U|x_1\rangle = |x_1\rangle$ and $U|x_2\rangle = -|x_2\rangle$. We compute the scalar product between elements of the same side of the previous two equations.
+
+On the left, we get $\langle x_1 | U^HU | x_2 \rangle = \langle x_1 | x_2 \rangle$, on the right we get $-\langle x_1 | x_2 \rangle$.
+
+Both left and right products must be the same, as we started from two equalities: $\langle x_1 | x_2 \rangle = -\langle x_1 | x_2 \rangle$. This is true if and only if $|x_1\rangle$ and $|x_2\rangle$ are orthogonal, which, on the bloch sphere, corresponds to aligned and opposite vectors.
+:::
 
 ## Generic rotation gates
 
-_TODO_
+Let $\alpha$ be an angle and $N$ the unitary, then, the general formulation of a unitary that rotates a qubit by $\alpha$ around the axis defined by the eigenvectors of $N$ is
+
+$$
+U_\alpha = e^{-i \frac{\alpha}{2}N}
+$$
+
+If $|v'\rangle = U_\alpha|v\rangle$, then, the following applies:
+
+$$
+\langle v'|v \rangle = \langle v | U_\alpha | v \rangle = \cos \alpha
+$$
+
+Let $|n_\pm\rangle$ be the eigenvectors of $N$, then $U_\alpha |n_\pm\rangle = \pm |n_\pm\rangle$.
+
+<!-- 
+::: {.collapsible title="Proof"}
+We will now demonstrate the functionality of the generic rotation operator.
+
+Every operator $N$ can be decomposed as
+
+$$
+N = n_x \sigma_x + n_y \sigma_y + n_z \sigma_z
+$$
+
+If follows that $N$ is hermitian and that $N^2 = I$  TODO: come è possibile, se la rotazione è di 3 gradi, non faccio il giro completo mai 
+
+::: -->
+
+<!-- TODO: 
+We observe that the $X, Y, Z$ operators are special cases of this operator.
+
+::: {.collapsible title="Proof"}
+As an example, we choose to use the $X$ operator. For the other ones, the procedure is identical.
+
+The $X$ operator is a $\pi$ rotation around the x axis. The axis is described by the eigenvectors of $X$.
+
+$$
+U_\pi = e^{-i\frac{\pi}{2}X} = e^{-i\frac{\pi}{2}} e^{\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}}
+$$
+
+L'esponenziazione a matrice oscilla, non so dimostrare al volo. Problema del me a gennaio.
+
+::: -->
+
+We define $R_i(\theta)$ with $i \in \{x, y, z\}$ as a generic rotation around the specified axis.
+
+The definitions are the following:
+
+$$
+R_x(\theta) = \begin{pmatrix}
+  \cos \frac{\theta}{2} & -i \sin \frac{\theta}{2} \\
+  -i \sin \frac{\theta}{2} & \cos \frac{\theta}{2}
+\end{pmatrix} \qquad
+R_y(\theta) = \begin{pmatrix}
+  \cos \frac{\theta}{2} & -\sin \frac{\theta}{2} \\
+  \sin \frac{\theta}{2} & \cos \frac{\theta}{2}
+\end{pmatrix} \qquad
+R_z(\theta) = \begin{pmatrix}
+  e^{-i \frac{\theta}{2}} & 0 \\
+  0 & e^{i \frac{\theta}{2}}
+\end{pmatrix}
+$$
+
+<!-- TODO: proof -->
+
+Those definitions can be applied in simple state preparations (i.e. the procedure of putting inputs into a quantum computer, as `int 16h` is not an option here).
+
+<!-- TODO: esempio -> prima rec, verso la fine -->
+
+_To be continued_
 
 ## Qubit measurement
 
