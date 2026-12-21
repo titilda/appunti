@@ -376,3 +376,89 @@ Estimate the seasonal component using periodic averages and subtract it from the
 - Compute the average of each slice $w_k$
 - Compute the seasonal component value $s_k = w_k - \frac{1}{d}\sum_{j=1}^d w_j$ and ensure that they add to zero.
 - Replace the seasonal component values in the original series with the corresponding $s_k$ values.
+
+### Forecasting
+
+**Forecasting** is the process of predicting future values of a time series based on its past values. The process can be described as:
+
+```mermaid
+flowchart LR
+  A[Historical Data] --> B[Decomposed Components]
+  B --> C[Residual Component]
+  C --> D[Prediction of Residual]
+  D --> E[Recomposition of Components]
+  E --> F[Predicted Time Series]
+```
+
+#### Basic Forecasting Methods
+
+Some forecasting methods for the prediction of the residual are:
+
+- **Naïve:** Repeat the last observation
+  $$\hat{y}_{t+1} = y_t$$
+
+- **Global Average:** Use the average of all past observations
+  $$\hat{y}_{t+1} = \frac{1}{N}\sum y_i$$
+
+- **Last-$k$ Average:** Use the average of the last $k$ observations
+  $$\hat{y}_{t+1} = \frac{1}{k}\sum_{i=0}^{k-1} y_{t-i}$$
+
+- **Exponential Smoothing:** Use a weighted average of past observations with exponentially decreasing weights $\alpha$ (forgetting factor, $0 < \alpha < 1$, usually $\alpha = 2 / (\text{span} + 1)$):
+  $$\hat{y}_{t+1} = \alpha y_t + (1 - \alpha)\hat{y}_t$$
+
+- **Holt Linear Method:** Use exponential smoothing with a trend component $b_t$:
+    - Level: $l_t = \alpha y_t + (1 - \alpha)(l_{t-1} + b_{t-1})$
+    - Trend: $b_t = \beta(l_t - l_{t-1}) + (1 - \beta)b_{t-1}$
+    - Linear forecast: $\hat{y}_{t+h} = l_t + h b_t$
+    - Exponential forecast: $\hat{y}_{t+h} = l_t (b_t)^h$
+
+- **Holt-Winters Method:** Use Holt's linear method with a seasonal component $s_t$:
+    - Level: $l_t = \alpha(y_t - s_{t-d}) + (1 - \alpha)(l_{t-1} + b_{t-1})$
+    - Trend: $b_t = \beta(l_t - l_{t-1}) + (1 - \beta)b_{t-1}$
+    - Seasonality: $s_t = \gamma(y_t - l_{t-1} - b_{t-1}) + (1 - \gamma)s_{t-d}$
+    - Forecast: $\hat{y}_{t+h} = l_t + h b_t + s_{t+h-d}$
+
+#### ARMA Models
+
+The predictability of a model depends on the **temporal dependence** of the series, which can be measured:
+
+- **Autocorrelation (ACF)**: Measures the correlation between a time series $X_t$ and its lagged values $X_{t-k}$.
+- **Partial autocorrelation (PACF)**: Measures the correlation between $X_t$ and $X_{t-k}$ after removing the effects of intermediate lags $X_{t-1}, \dots, X_{t-k+1}$.
+
+There are two basic types of models for time series forecasting:
+
+- **Autoregressive (AR) models:** The current value of the series is a linear combination of its past $p$ values and a random error term (cut-off PACF after lag $p$):
+$$y_t = c + \sum_{i=1}^p \phi_i y_{t-i} + \epsilon_t$$
+
+- **Moving Average (MA) models:** The current value of the series is a linear combination of past $q$ random error terms (cut-off ACF after lag $q$):
+$$y_t = \sum_{j=1}^q \theta_j \epsilon_{t-j}$$
+
+Those two models can be combined into an **ARMA(p,q)** model:
+$$y_t = c + \sum_{i=1}^p \phi_i y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j}$$
+
+By adding a differencing operator $\Delta^d$ to the ARMA model, we get the **ARIMA(p,d,q)** model:
+$$\Delta^d y_t = c + \sum_{i=1}^p \phi_i \Delta^d y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j}$$
+
+where:
+
+- $\Delta^d y_t = y_t - y_{t-d}$ is the $d$-th order difference operator.
+
+To incorporate seasonality, we extend the ARIMA model to **SARIMA(p,d,q)(P,D,Q)S**:
+
+$$y_t = c + \sum_{i=1}^p \phi_i \Delta^d y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j} + \sum_{k=1}^P \Phi_k \Delta^D y_{t-Sk} + \sum_{l=1}^Q \Theta_l \epsilon_{t-Sl}$$
+
+where:
+
+- $S$ is the seasonal period.
+- $\Phi_1, \dots, \Phi_P$ are the seasonal autoregressive parameters.
+- $\Theta_1, \dots, \Theta_Q$ are the seasonal moving average parameters.
+- $D$ is the seasonal differencing order.
+
+In case of exogenous regressors, we can extend the SARIMA model to **SARIMAX(p,d,q,r)(P,D,Q)S**:
+
+$$y_t = c + \sum_{i=1}^p \phi_i \Delta^d y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j} + \sum_{k=1}^P \Phi_k \Delta^D y_{t-Sk} + \sum_{l=1}^Q \Theta_l \epsilon_{t-Sl} + \sum_{m=1}^r \beta_m x_{t-m}$$
+
+where:
+
+- $x_{t-m}$ are the exogenous values at time $t-m$.
+- $\beta_1, \dots, \beta_r$ are the regression coefficients for the exogenous regressors.
