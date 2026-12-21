@@ -56,6 +56,8 @@ A **window** is a finite view over an unbounded stream, which can be defined by 
 - **Hopping window:** Windows of fixed size advancing by a fixed stride/interval, which may overlap (when stride is smaller than size) or leave gaps.
 - **Session window:** Windows that group events based on activity, where a new window starts with the first event and it remains open until a period of inactivity (gap) is detected.
 
+![Comparison of tumbling, hopping, and session streaming windows](assets/streaming-windows.drawio.svg)
+
 ### Performance Metrics
 
 The performance of a streaming system is measured by:
@@ -220,7 +222,9 @@ A partition can be replicated across multiple brokers for durability, with one b
 
 Multiple consumers can form a **consumer group** over a topic so each partition in the group is assigned to one consumer at a time, enabling parallel consumption.
 
-Producers can buffer messages until a batch is full (`batch.size`) or a timer expires(`linger.ms`) and send all the buffered messages.
+Producers can buffer messages until a batch is full (`batch.size`) or a timer expires (`linger.ms`) and send all the buffered messages.
+
+![Apache Kafka architecture with producers, partitioned replicated topic logs, and a consumer group](assets/kafka-architecture.drawio.svg)
 
 ## Apache Spark
 
@@ -230,9 +234,11 @@ Spark is based on **transformations** (lazy operations that define a new RDD fro
 
 Spark uses **Resilient Distributed Datasets (RDDs)** as the abstraction for distributed data, which are immutable, partitioned collections of objects that can be processed in parallel across a cluster. RDDs track their **lineage** (the transformation graph) to recompute lost partitions.
 
+![Narrow transformations without shuffle vs wide transformations requiring a shuffle](assets/spark-narrow-vs-wide.drawio.svg)
+
 A cluster is made up of a **Driver** (running the application) and **Executors** (running tasks on cluster nodes). Each executor has a number of **slots** (cores/CPUs) that can run tasks in parallel. The driver optimizes the DAG and schedules tasks on executors. Intermediate RDDs can be cached in memory via `.cache()` to avoid recomputation across repeated actions.
 
-**DataFrames** are a higher-level abstraction built on top of RDDs that provide named columns and a schema (can be queried like SQL). DataFrames are compiled through the **Catalyst** optimizer, which transforms an unresolved plan into a logical plan, optimizes it, and generates physical plans via a cost model that is than converted into RDDs. DataFrames are stored using the **Tungsten** binary row format for efficient memory usage.
+**DataFrames** are a higher-level abstraction built on top of RDDs that provide named columns and a schema (can be queried like SQL). DataFrames are compiled through the **Catalyst** optimizer, which transforms an unresolved plan into a logical plan, optimizes it, and generates physical plans via a cost model that is then converted into RDDs. DataFrames are stored using the **Tungsten** binary row format for efficient memory usage.
 
 ### Spark Structured Streaming Model
 
@@ -248,15 +254,21 @@ The output mode determines how the result table is written to the sink after eac
 
 ### Windowing and Watermarking
 
-Sparks allow to create windows over event-time streams to perform aggregations and joins over finite subsets of data. Windows can be defined by time or event count, and can be **tumbling**, **hopping**, or **session** windows.
+Spark allows creating windows over event-time streams to perform aggregations and joins over finite subsets of data. Windows can be defined by time or event count, and can be **tumbling**, **hopping**, or **session** windows.
 
-In an asyncronous streaming system, events can arrive out-of-order due to network delays. To handle this, Spark uses **watermarking**  (`.withWatermark("ts", delay)`) to introduce a threshold $T$ for how late events can arrive and still be considered for processing.
+In an asynchronous streaming system, events can arrive out-of-order due to network delays. To handle this, Spark uses **watermarking** (`.withWatermark("ts", delay)`) to introduce a threshold $T$ for how late events can arrive and still be considered for processing.
 
 The system tracks the maximum event time $M$ seen so far and the events track the event time $E$. If $M - E < T$, the event is considered on-time and is processed, otherwise it is dropped as too late.
 
+![Spark Structured Streaming event-time watermarking accepting on-time events and dropping late ones](assets/spark-watermarking.drawio.svg)
+
 ### Spark Streaming Joins
 
-Sparks supports joins over streaming DataFrames with some constrains:
+Spark supports joins over streaming DataFrames with some constraints:
 
 - **Stream-to-stream joins:** Correlate two streaming DataFrames (including self-joins to express temporal sequence/window conditions), using watermarks and time constraints to bound join state and allow outer joins.
 - **Stream-to-static joins:** Joining a streaming DataFrame with a static DataFrame is stateless and supports only `inner` and `left_outer` joins (not `right_outer` or full `outer`).
+
+## Streaming Data Science
+
+Classical machine learning assumes data is *independent and identically distributed (i.i.d.)*, an assumption that breaks down in evolving streams where changes degrade model accuracy. Non-identical distributions appear as **drifts** (non-stationarity / temporal distribution shifts), while non-independent data exhibits **temporal dependence**.
