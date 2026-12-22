@@ -511,3 +511,73 @@ Deep learning models can deal with these problems. One of the first solution was
 Thanks to this approach the model can deal with cold start problems and with a Monte Carlo sampling approach it can produce probabilistic forecasts.
 
 This model uses LSTM cells to capture long-term dependencies to predict the parameters of a probability distribution for the next time point.
+
+## Streaming Machine Learning
+
+**Streaming Machine Learning** (SML) is used to train and deploy models on streaming data that might be evolving (no i.i.d. assumption). In SML, the model performs a prediction on each incoming observation and updates itself incrementally, rather than training on a fixed dataset.
+
+```mermaid
+flowchart TD
+  subgraph Machine Learning
+    direction LR
+    G[Batch Data] --> H[Training Set]
+    H --> I[Machine Learning Algorithm]
+    G --> J[Test Set]
+    J --> K[Machine Learning Model]
+    I --> K
+    K --> L[Prediction]
+    L --> M[Final Results]
+  end
+
+  subgraph Streaming Machine Learning
+    direction LR
+    A[Streaming Data] --> B[Machine Learning Model]
+    B --> C[Prediction]
+    C --> D[Updated Model]
+    D --> E[Machine Learning Algorithm]
+    E --> B
+    C --> F[Final Results]
+  end
+```
+
+### Evaluation in Data Streams
+
+Evaluation in streaming data is performed using **prequential evaluation**, where each incoming sample is first used to test the model and update the confusion matrix, then used to train the model incrementally.
+
+The weight of recent behavior can be emphasized over stale history by tracking the prequential error ($PE_i$). This can be done using:
+
+- **Sliding window:** The error is computed over a fixed-size window of the most recent samples $PE_i = \frac{1}{w} \sum_{k=i-w+1}^{i} e_k$.
+- **Fading factor:** The error is computed using an exponentially weighted average of past errors $PE_i = \frac{\sum_{k=1}^{i} \alpha^{i-k} e_k}{\sum_{k=1}^{i} \alpha^{i-k}}$, where $\alpha$ is the fading factor ($0 \ll \alpha \le 1$).
+
+In case of delayed labels, the features are tested immediately and buffered until the ground-truth labels arrive, at which point matching samples are removed from the buffer and used for incremental training.
+
+#### Stream-Aware Metrics
+
+The following metrics are used to evaluate the performance of a model in streaming data:
+
+- **Kappa statistic**: Compares the accuracy of a model to a random baseline ($k = 1$ perfect, $k = 0$ random).
+$$k = \frac{p - p_{\text{rand}}}{1 - p_{\text{rand}}}$$
+
+- **Kappa-Temporal** Compares the accuracy of a model against a persistent classifier that predicts the last seen label ($k = 1$ perfect, $k = 0$ random, $k < 0$ worse than persistence).
+$$k = \frac{p - p_{\text{per}}}{1 - p_{\text{per}}}$$
+
+### Concept Drift
+
+**Concept drift** is a change in the underlying distribution of the data over time, which can lead to a decrease in model performance if not addressed.
+
+Given an input sequence $X_t$ and a target variable $y$, the probability of $X_t$ being an instance of class $y$ is given by the the Bayes theorem:
+
+$$P(y | X_t) = \frac{P(y)\,P(X_t | y)}{P(X_t)}$$
+
+The possible type of drifts are:
+
+- **Data / virtual concept drift:** Changes in the input distribution (prior probability $P(y)$ or likelihood $P(X_t | y)$). This doesn't necessarily change the decision boundary.
+- **Real / concept drift:** Changes in the input distribution that changes the posterior mapping $P(y | X_t)$ and shifts the decision boundary.
+
+The change can be abrupt, gradual, incremental, or recurrent.
+
+Other types of drifts include:
+
+- **Feature drift:** Changes in the relevance of features over time.
+- **Feature evolution:** Changes in the feature space, such as new features appearing or old features disappearing.
+- **Concept evolution:** Changes in the target variable, such as new classes appearing or old classes disappearing.
