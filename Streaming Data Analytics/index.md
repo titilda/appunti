@@ -581,3 +581,112 @@ Other types of drifts include:
 - **Feature drift:** Changes in the relevance of features over time.
 - **Feature evolution:** Changes in the feature space, such as new features appearing or old features disappearing.
 - **Concept evolution:** Changes in the target variable, such as new classes appearing or old classes disappearing.
+
+#### Data Drift Detection
+
+To detect a data drift, we need to monitor the input distribution over time.
+
+```mermaid
+flowchart LR
+  A[Data Stream] --> B[Classifier]
+  B --> C[Predictions]
+  A --> D[Input Distribution Monitoring]
+  D -->|Drift Detected| E[Classifier Update]
+  E --> B
+```
+
+The detection is performed in a two-sided manner, where we monitor the input distribution and raise an alarm when it changes significantly:
+
+##### CUSUM
+
+Tracks the cumulative positive and negative deviations of the input $x_t$ from its expected value $\hat{x}$, adjusted by a slack parameter $v$. An alarm is raised when the deviation exceeds a predefined threshold $h$.
+
+```python
+g_plus_t = max(0.0, g_plus_prev + (x_t - x_ref) - v)
+g_minus_t = max(0.0, g_minus_prev - (x_t - x_ref) - v)
+
+if max(g_plus_t, g_minus_t) > h:
+    raise Alarm()
+```
+
+##### Page-Hinkley
+
+Detects a shift in the mean of a Gaussian signal by tracking the cumulative sum $g_t$ (with slack $v$ and reference $\hat{x}$) against its running extremum $G_t$, raising an alarm when the gap exceeds threshold $h$.
+
+```python
+g_t = g_prev + (x_t - x_hat) - v
+G_t = min(g_t, G_prev)
+if g_t - G_t > h:
+    raise Alarm()
+
+g_down_t = g_down_prev - (x_t - x_hat) - v
+G_down_t = max(g_down_t, G_down_prev)
+if G_down_t - g_down_t > h:
+    raise Alarm()
+
+```
+
+#### Concept Drift Detection
+
+To detect a concept drift, we need to monitor the model's performance over time.
+
+```mermaid
+flowchart LR
+  A[Data Stream] --> B[Classifier]
+  B --> C[Predictions]
+  C --> D[Performance Monitoring]
+  D -->|Drift Detected| E[Classifier Update]
+  E --> B
+```
+
+The detection is done in a one-sided manner, where we monitor the error rate of the model and raise an alarm when it exceeds a certain threshold:
+
+##### Drift Detection Method (DDM)
+
+Tracks the error rate $p_t$ and its standard deviation $\sigma_t$ over time. Compares the current bound $p_t + \sigma_t$ against the lowest recorded bound $p_{\min} + \sigma_{\min}$ to trigger warning (2σ) and drift (3σ) signals.
+
+```python
+p_t = error_count / total_count
+sigma_t = sqrt(p_t * (1 - p_t) / total_count)
+
+if p_t + sigma_t < p_min + sigma_min:
+    p_min = p_t
+    sigma_min = sigma_t
+
+if p_t + sigma_t > p_min + 3 * sigma_min:
+    raise Drift()
+elif p_t + sigma_t > p_min + 2 * sigma_min:
+    raise Warning()
+```
+
+##### Early Drift Detection Method (EDDM)
+
+Tracks the distance ($p_t$ and it's standard deviation $s_t$) between consecutive classification errors, rising during learning and dropping on drift. It keeps monitoring the ratio of the current bound $p_t + 2 s_t$ against the highest recorded bound $p'_{\max} + 2 s'_{\max}$ to trigger warning and drift signals.
+
+```python
+p_t = mean(error_distances)
+s_t = sqrt(p_t * (1 - p_t) / n_errors)
+
+if p_t + 2 * s_t > p_prime_max + 2 * s_prime_max:
+    p_prime_max = p_t
+    s_prime_max = s_t
+
+ratio = (p_t + 2 * s_t) / (p_prime_max + 2 * s_prime_max)
+if ratio < drift_threshold:
+    raise Drift()
+elif ratio < warning_threshold:
+    raise Warning()
+```
+
+##### Adaptive Sliding Window (ADWIN)
+
+Maintains a variable-length sliding window of errors. It splits the window into two subwindows $W_0$ and $W_1$ and compares their means. If the difference exceeds a threshold $\epsilon_c$, it drops stale history and raises a drift signal.
+
+```python
+window.append(x_t)
+while exists_split(window, into=(W_0, W_1)):
+    if abs(mean(W_0) - mean(W_1)) >= epsilon_cut(W_0, W_1, delta):
+        drop(W_0)
+        raise Drift()
+        break
+```
