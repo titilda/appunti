@@ -690,3 +690,65 @@ while exists_split(window, into=(W_0, W_1)):
         raise Drift()
         break
 ```
+
+### Streaming Classification
+
+Some example of classification models for streaming data include:
+
+- **K-Nearest Neighbors with Adaptive Window (KNN-ADWIN)**: Predicts the majority class of the $k$ nearest neighbors in a sliding window.
+- **Hoeffding Tree (HT)**: Incrementally builds a decision tree using the Hoeffding bound ($H(x_1) - H(x_2) > \epsilon = \sqrt{\frac{R^2 \log(1/\delta)}{2N}}$, where $x_1$ and $x_2$ are the two attributes being compared) to determine when to split nodes.
+- **Hoeffding Adaptive Tree (HAT)**: Extends HT with ADWIN to detect concept drift and replace subtrees when performance degrades.
+
+#### Ensemble
+
+Ensembles combine multiple weak learners (models with high bias and low variance) to create a strong learner (low bias and low variance). An ensemble allows to introduce *diversity* (different models, hyperparameters, or training data), *combination* (voting or averaging), and *adaptation* (fixed or dynamic cardinality) to improve performance and robustness.
+
+Ensemble can improve the **diversity** of the models by using different algorithms, hyperparameters, or training data:
+
+- **Bagging:** Trains multiple weak learners on different bootstrap samples (with replacement) of the data and combines their predictions with a majority vote or averaging (e.g. Random Forest).
+    - **Online Bagging:** Approximates bootstrap sampling for unbounded streams using $\text{Poisson}(\lambda)$ weights ($\lambda=1$).
+    - **Adaptive Random Forest (ARF):** Flat ensemble of Hoeffding Trees using Leveraging Bagging, local random subspaces, performance-weighted votes, and ADWIN warning/background trees.
+- **Boosting:** Sequentially trains weak learners, where each learner focuses on the mistakes of the previous one (e.g., AdaBoost).
+- **Stacking:** Combines multiple weak learners from different algorithms.
+
+Ensemble can improve the **combination** of the models by using different voting or averaging methods:
+    - **Majority Voting:** The class with the most votes is selected.
+    - **Weighted Voting:** Each model's vote is weighted by its performance.
+    - **Rank Voting:** Models are ranked based on their performance, and the top-ranked models are used for voting.
+    - **Abstaining Voting:** Models can abstain from voting if they are not confident in their prediction.
+    - **Relational Voting:** Models can vote based on the relationships between the features and the target variable.
+
+The architecture of the ensemble can be:
+
+- **Flat:** All models are trained independently and combined at the end.
+- **Meta-Learner:** A meta-model is trained to combine the predictions of the base models.
+- **Hierarchical:** Models are organized in a hierarchy, where the predictions of lower-level models are used as input for higher-level models.
+- **Network:** Models are connected in a network, where the predictions of one model can influence the predictions of another.
+
+Ensemble can improve the **adaptation** of the models by using different cardinality strategies:
+
+- **Fixed Cardinality:** The number of models in the ensemble is fixed and does not change over time.
+- **Dynamic Cardinality:** The number of models in the ensemble can change over time, allowing the ensemble to adapt to changes in the data distribution.
+
+### Streaming Regression
+
+Some example of regression models for streaming data include:
+
+- **Online KNN Regressor:** Predicts the mean, weighted mean, or median of $k$ neighbors in a sliding window.
+- **HT & HAT Regressor:** Hoeffding trees that split based on the reduction of variance, with leaf models that can be mean, linear regression, or adaptive (HAT adds ADWIN subtree replacement).
+- **Adaptive Model Rules (AMRules):** Rules are incrementally learned by creation or expansion via Hoeffding bounds, while drifted rules are pruned via Page-Hinkley. When a rule is triggered by an incoming instance, it predicts the target value using a linear regression model or a mean of the target values of the instances that triggered the rule.
+
+Transitioning from classification to continuous targets changes leaf/split criteria (variance/target-variability reduction instead of Gini/entropy), error signals (signed, absolute, or squared error), and ensemble aggregation (mean or median instead of majority voting).
+
+- **Metrics:** MAE, MSE, RMSE, and MAPE (undefined/unstable near $y_i = 0$).
+
+- **SML regression vs. TSA:** SML regression predicts continuous targets for incoming feature vectors incrementally, whereas time-series analysis (TSA) forecasts future trajectories of a series.
+
+- **Models:**
+- **Online KNN Regressor:** Predicts mean, weighted mean, or median of $k$ neighbors in a sliding window.
+
+- **HT & HAT Regressor:** Hoeffding trees splitting on variance reduction with mean, linear regression, or adaptive leaf models (HAT adds ADWIN subtree replacement).
+
+- **AMRules:** Rule-based regressor starting from a default rule, specializing/expanding rules via Hoeffding bounds, and pruning drifted rules via Page-Hinkley.
+
+- **ARF & SRP Regressor:** Ensemble counterparts aggregating tree/learner predictions by mean or median.
