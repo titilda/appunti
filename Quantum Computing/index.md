@@ -396,6 +396,91 @@ The universal set that is typically implemented on real quantum machines consist
 
 When working with logical qubits with error correction, usually, a different set is udes: H, S, CNOT and T.
 
+# Phase kickback and Deutsch Algorithm
+
+Deutsch algorithm uses phase as a part of the computation. Since èhase applied to a single qubit correspond to a global phase, which is physically irrelevant, we need to work in a multi-qubit context, in order to have the phase transform into a measurable relative phase.
+
+Let $U$ be a generic unitary with $|v\rangle$ being one of its eigenstates such that $U|v\rangle = e^{i \phi}|v\rangle$, then the controlled version of $U$, we call it $C_U$, is defined as
+
+$$
+C_U = \begin{pmatrix}
+  I & 0 \\ 0 & U
+\end{pmatrix}
+$$
+
+We now consider this circuit:
+
+![](assets/pkb2.png)
+
+Performing computations we get that
+
+$$
+\begin{align*}
+  C_U(H \otimes I) |0, v\rangle &= C_U \frac{1}{\sqrt 2}\left( |0, v\rangle + |1, v\rangle \right) = \frac{1}{\sqrt 2}\left( |0, v\rangle + |1\rangle \otimes e^{i \phi}|v\rangle \right) \\
+  &= \frac{1}{\sqrt 2} \left( |0\rangle \otimes |v\rangle + |1\rangle \otimes e^{i \phi} |v\rangle \right) = \frac{1}{\sqrt 2} \left( |0\rangle + e^{i \phi} |1\rangle \right) |v\rangle
+\end{align*}
+$$
+
+We notice that the phase created by $U$ ends up on the control qubit. Performing measurements on the first qubit reveals that, in this case, the phase has no effect on the measured values: in order to do something meaningful, we have to use the qubit to perform other stuff. Different controlled gates and states produce different outcomes.
+
+::: {.callout .callout-note title="Remember"}
+$$
+U^n|v\rangle = e^{ni\phi}|v\rangle
+$$
+:::
+
+::: {.callout .callout-example title="Controlled NOT"}
+We use $U = X$ first on $|0, -\rangle$ and then on $|1, -\rangle$.
+
+$$
+\begin{align*}
+  C_X(H \otimes I)|0, -\rangle &= C_X\frac{1}{\sqrt 2} \left( |0, -\rangle + |1, -\rangle \right) = \frac{1}{\sqrt 2} \left( |0, -\rangle - |1, -\rangle \right) = \frac{1}{\sqrt 2} \left( |0\rangle - |1\rangle \right) \otimes |-\rangle = |-, -\rangle
+\end{align*}
+$$
+
+$$
+\begin{align*}
+  C_X(H \otimes I)|1, -\rangle &= C_X \frac{1}{\sqrt 2} \left( |0, -\rangle - |1, -\rangle \right) = \frac{1}{\sqrt 2} \left( |0, -\rangle + |1, -\rangle \right) = \frac{1}{\sqrt 2}(|0\rangle + |1\rangle) \otimes |-\rangle = |+, -\rangle
+\end{align*}
+$$
+
+In both cases, we can measure the effect of the kickback by the application of an Hadamard gate on the control qubit before a measurement, which will give either 0 or 1 qith 100% probability, depending on the starting value of the qubit.
+
+Instead of starting from $|\{0, 1\}\rangle$ as the control qubit and needing an Hadamard gate, we could have directly started with $|\{+, -\}\rangle$.
+
+_Yes, we applid the CNOT on a qubit but ended up flipping the control instead._
+
+If we used $|\{0, 1\}, +\rangle$, the phase kicked back would have been $+1$ (the corresponging $U$ eigenvalue), making no changes.
+:::
+
+::: {.callout .callout-example title="Controlled phase"}
+_To be continued_
+:::
+
+::: {.callout .callout-example title="Controlled Hadamard"}
+_Prepare for trouble. And make it double._
+
+We perform the same exact procedure as we did in the previous examples, with
+
+$$
+U = H = \frac{1}{\sqrt 2}\begin{pmatrix}
+  1 & 1 \\ 1 & -1
+\end{pmatrix}
+$$
+
+For the same reasons as above, we use the eigenstate associated with the negative eigenvalue:
+
+$$
+|v_-\rangle = \frac{1}{\sqrt{4 - 2\sqrt 2}}\left(\left(1 - \sqrt 2\right)|0\rangle + |1\rangle \right)
+$$
+
+<!-- TODO: check whether the + is correct in the negative eigenvector, it does not check out -->
+
+<!-- TODO: continue -->
+
+_To be continued_
+:::
+
 # Limits of quantum information
 
 Quantum computers are described by the media as wonder machines able to compute everything in matter of small time frames. They are not ungodly-powerful machines that can perform the impossible: they still have some limitations, which we will cover in this section.
