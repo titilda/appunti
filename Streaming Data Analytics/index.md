@@ -738,17 +738,121 @@ Some example of regression models for streaming data include:
 - **HT & HAT Regressor:** Hoeffding trees that split based on the reduction of variance, with leaf models that can be mean, linear regression, or adaptive (HAT adds ADWIN subtree replacement).
 - **Adaptive Model Rules (AMRules):** Rules are incrementally learned by creation or expansion via Hoeffding bounds, while drifted rules are pruned via Page-Hinkley. When a rule is triggered by an incoming instance, it predicts the target value using a linear regression model or a mean of the target values of the instances that triggered the rule.
 
-Transitioning from classification to continuous targets changes leaf/split criteria (variance/target-variability reduction instead of Gini/entropy), error signals (signed, absolute, or squared error), and ensemble aggregation (mean or median instead of majority voting).
+## Continual Learning
 
-- **Metrics:** MAE, MSE, RMSE, and MAPE (undefined/unstable near $y_i = 0$).
+In **Continual Learning (CL)** when a drift occurs, it is threated as a new input distribution and it adapts the models to the new distribution without forgetting past knowledge.
 
-- **SML regression vs. TSA:** SML regression predicts continuous targets for incoming feature vectors incrementally, whereas time-series analysis (TSA) forecasts future trajectories of a series.
+A data stream is divided into a sequence of i.i.d. experiences $e_1, e_2, \dots, e_T$, where each experience $e_i$ consists of a training set $D_i^{\text{train}}$ and a test set $D_i^{\text{test}}$. Each experience introduce:
 
-- **Models:**
-- **Online KNN Regressor:** Predicts mean, weighted mean, or median of $k$ neighbors in a sliding window.
+- **Domain Incremental**: Input have a new input space ($p(\mathcal{X}_i) \neq p(\mathcal{X}_j)$) while the label space stays fixed ($\mathcal{Y}_i = \mathcal{Y}_j$);
+- **Class Incremental**: Experiences introduce classes ($\mathcal{Y}_i \cap \mathcal{Y}_j = \emptyset$);
+- **Task Incremental**: Experiences introduce distinct tasks with task IDs available at training and testing.
 
-- **HT & HAT Regressor:** Hoeffding trees splitting on variance reduction with mean, linear regression, or adaptive leaf models (HAT adds ADWIN subtree replacement).
+$$C^\text{CL} : (f_{i-1}^{\text{CL}},\, M_{i-1},\, D_i^{\text{train}},\, t_i) \longrightarrow (f_i^{\text{CL}},\, M_i)$$
 
-- **AMRules:** Rule-based regressor starting from a default rule, specializing/expanding rules via Hoeffding bounds, and pruning drifted rules via Page-Hinkley.
+where:
+- $f_i^{\text{CL}}$ is the updated model
+- $M_i$ is accumulated knowledge
+- $D_i^{\text{train}}$ is the training set for experience $i$
+- and $t_i$ is an optional task identifier.
 
-- **ARF & SRP Regressor:** Ensemble counterparts aggregating tree/learner predictions by mean or median.
+### Evaluation Metrics
+
+In CL is important to have a trade-off between:
+
+- **Stability:** The ability to retain knowledge from previous experiences. Excessive stability leads to inability to learn new experiences.
+- **Plasticity:** The ability to learn new knowledge from current experiences. Excessive plasticity leads to catastrophic forgetting of previous experiences.
+
+The performance of a CL model can be evaluated using the **performance matrix** $R_{i,j}$, which measures the performance of the model on experience $e_j$ after training on experience $e_i$.
+
+The **accuracy** of the model is given by:
+
+$$\text{ACC}_i = \frac{1}{i}\sum_{j=1}^{i} R_{i,j}$$
+
+The ability to *transfer knowledge* between experiences can be measured using:
+
+- **Backward Transfer (BWT):** Learning new experiences can affect the performance on earlier experiences. A positiveBWT indicates stability, while a negative BWT indicates forgetting.
+$$\text{BWT} = \frac{1}{T-1}\sum_{i=1}^{T-1}(R_{T,i} - R_{i,i})$$
+- **Forward Transfer (FWT):** Learning new experiences can affect the performance on future experiences. A positive FWT indicates that learning experience $i-1$ outperforms the baseline model $\bar{b}_i$ on the next experience $i$.
+$$\text{FWT} = \frac{1}{T-1}\sum_{i=2}^{T}(R_{i-1,i} - \bar{b}_i)$$
+
+### CL Neural Network Architectures
+
+CL Models are evaluated against three baselines and an upper bound:
+
+- **Naïve:** Continues training directly on each new experience without protection against forgetting.
+- **Cumulative:** Concatenates the current experience's training set with all prior training sets.
+- **Joint (Offline):** Trains on all experiences' datasets simultaneously.
+
+There are three main types of neural network architectures used in CL:
+
+#### Replay Strategies
+
+**Replay-based** strategies store and replay past experiences to mitigate forgetting.
+
+##### Random Replay
+
+**Random Replay** maintains a *fixed-size Random Memory* (RM) of samples from earlier experiences. During experience $i$, the model trains on the shuffled union of the current batch/data and RM, then updates RM by replacing a subset of stored patterns with a random sample from the current experience.
+
+#### Architectural Strategies
+
+**Architectural-based** strategies modify the network architecture to accommodate new experiences without forgetting past knowledge.
+
+##### Multi-Head Models
+
+**Multi-Head architectures** have a shared backbone and multiple heads, one per task. The task label is used to select the appropriate head during training and inference. Some approach uses autoencoders to select the appropriate head based on the input.
+
+##### Progressive Neural Networks (PNN)
+
+In **Progressive Neural Networks (PNN)** architecture each experience has its own column of neural network layers, with lateral connections from the hidden layers of previous columns for *transfer learning*. When a new experience arrives, a new column is added.
+
+During training, the weights of the previous columns are frozen to preserve knowledge from earlier experiences.
+
+##### Copy Weights with Re-init+ (CWR+)
+
+**Copy Weights with Re-init+ (CWR+)** trains a shared backbone and a single head for all experiences and then freezes the backbone. When a new experience arrives, the output layer is expanded to accommodate new classes.
+
+During training, the output layer is copied to a temporary layer, which is re-initialized to zero. After training, the value of the new classes is normalized ($cw[j] = tw[j] - avg(tw)$) and copied back to the output layer, while the values of the old classes are preserved.
+
+#### Regularization Strategies
+
+**Regularization-based** strategies modify the loss function to penalize changes to parameters important for prior tasks, mitigating forgetting.
+
+##### Elastic Weight Consolidation (EWC)
+
+**Elastic Weight Consolidation (EWC)** penalizes shifts on parameters important for earlier tasks so optimization searches for weights inside the overlap of task solution spaces. If the two tasks are conflicting, it creates a "tug-of-war" over update directions, yielding mediocre or uneven performance across tasks.
+
+$$\mathcal{L}(\theta) = \mathcal{L}_{B}(\theta) + \sum_{i} \frac{\lambda}{2} F_{i}(\theta_{i} - \theta_{A,i}^{*})^{2}$$
+
+where:
+
+- $\mathcal{L}_{B}(\theta)$ is the loss for the current task $B$,
+- $\theta_{A,i}^{*}$ is the optimal parameter value for task $A$,
+- $F_i$ is the parameter importance for task $A$.
+
+##### Learning without Forgetting (LwF)
+
+**Learning without Forgetting (LwF)** uses *knowledge distillation (KD)* to preserve the outputs of the previous model on old tasks while training on new tasks. It does this by adding a distillation loss term to the current task's loss, encouraging the model to produce similar outputs for old tasks as it did before.
+
+$$\mathcal{L}(\theta) = \lambda \mathcal{L}_\text{old}(Y_{t-1}, \hat{Y}_{t-1}) + (1 - \lambda) \mathcal{L}_\text{new}(Y_t, \hat{Y}_t) + \mathcal{R}(\theta_s, \theta_t, \theta_{t-1})$$
+
+where:
+
+- $\mathcal{L}_\text{old}$ is the loss for the old task used for KD,
+- $\mathcal{L}_\text{new}$ is the loss for the new task,
+- $Y_{t-1}$ is the true label for the old task,
+- $\hat{Y}_{t-1}$ is the predicted label for the old task generated by the previous model,
+- $Y_t$ is the true label for the new task,
+- $\hat{Y}_t$ is the predicted label for the new task,
+- $\lambda$ is a hyperparameter that controls the trade-off between the old and new tasks,
+- $\mathcal{R}$ is a regularization term.
+
+This is typically implemented using *multi-head* architectures.
+
+#### Replay + Regularization
+
+**Average Gradient Episodic Memory (A-GEM)** is a method that combines replay and regularization. It enforces that the average loss of the old tasks does not increase when learning a new task. It randomly samples a mini-batch from the replay buffer and computes the gradient of the loss on that mini-batch $g_{\text{ref}}$ and that of the current task $g$.
+
+- If $g^T g_{\text{ref}} \ge 0$, $g$ and $g_{\text{ref}}$ are aligned and moving $g$ is used for the update.
+- If $g^T g_{\text{ref}} = 0$, $g$ is orthogonal to $g_{\text{ref}}$ and moving $g$ does not affect the loss on the replay buffer, so $g$ is used for the update.
+- If $g^T g_{\text{ref}} < 0$, $g$ and $g_{\text{ref}}$ are conflicting and moving $g$ would increase the loss on the replay buffer. In this case, $g$ is projected onto the closest orthogonal direction to $g_{\text{ref}}$ to ensure that the update does not increase the loss on the replay buffer ($g^{\text{proj}\,T} g_{\text{ref}} = 0$).
