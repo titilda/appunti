@@ -738,17 +738,40 @@ Some example of regression models for streaming data include:
 - **HT & HAT Regressor:** Hoeffding trees that split based on the reduction of variance, with leaf models that can be mean, linear regression, or adaptive (HAT adds ADWIN subtree replacement).
 - **Adaptive Model Rules (AMRules):** Rules are incrementally learned by creation or expansion via Hoeffding bounds, while drifted rules are pruned via Page-Hinkley. When a rule is triggered by an incoming instance, it predicts the target value using a linear regression model or a mean of the target values of the instances that triggered the rule.
 
-Transitioning from classification to continuous targets changes leaf/split criteria (variance/target-variability reduction instead of Gini/entropy), error signals (signed, absolute, or squared error), and ensemble aggregation (mean or median instead of majority voting).
+## Continual Learning
 
-- **Metrics:** MAE, MSE, RMSE, and MAPE (undefined/unstable near $y_i = 0$).
+In **Continual Learning (CL)** when a drift occurs, it is threated as a new input distribution and it adapts the models to the new distribution without forgetting past knowledge.
 
-- **SML regression vs. TSA:** SML regression predicts continuous targets for incoming feature vectors incrementally, whereas time-series analysis (TSA) forecasts future trajectories of a series.
+A data stream is divided into a sequence of i.i.d. experiences $e_1, e_2, \dots, e_T$, where each experience $e_i$ consists of a training set $D_i^{\text{train}}$ and a test set $D_i^{\text{test}}$. Each experience introduce:
 
-- **Models:**
-- **Online KNN Regressor:** Predicts mean, weighted mean, or median of $k$ neighbors in a sliding window.
+- **Domain Incremental**: Input have a new input space ($p(\mathcal{X}_i) \neq p(\mathcal{X}_j)$) while the label space stays fixed ($\mathcal{Y}_i = \mathcal{Y}_j$);
+- **Class Incremental**: Experiences introduce classes ($\mathcal{Y}_i \cap \mathcal{Y}_j = \emptyset$);
+- **Task Incremental**: Experiences introduce distinct tasks with task IDs available at training and testing.
 
-- **HT & HAT Regressor:** Hoeffding trees splitting on variance reduction with mean, linear regression, or adaptive leaf models (HAT adds ADWIN subtree replacement).
+$$C^\text{CL} : (f_{i-1}^{\text{CL}},\, M_{i-1},\, D_i^{\text{train}},\, t_i) \longrightarrow (f_i^{\text{CL}},\, M_i)$$
 
-- **AMRules:** Rule-based regressor starting from a default rule, specializing/expanding rules via Hoeffding bounds, and pruning drifted rules via Page-Hinkley.
+where:
+- $f_i^{\text{CL}}$ is the updated model
+- $M_i$ is accumulated knowledge
+- $D_i^{\text{train}}$ is the training set for experience $i$
+- and $t_i$ is an optional task identifier.
 
-- **ARF & SRP Regressor:** Ensemble counterparts aggregating tree/learner predictions by mean or median.
+### Evaluation Metrics
+
+In CL is important to have a trade-off between:
+
+- **Stability:** The ability to retain knowledge from previous experiences. Excessive stability leads to inability to learn new experiences.
+- **Plasticity:** The ability to learn new knowledge from current experiences. Excessive plasticity leads to catastrophic forgetting of previous experiences.
+
+The performance of a CL model can be evaluated using the **performance matrix** $R_{i,j}$, which measures the performance of the model on experience $e_j$ after training on experience $e_i$.
+
+The **accuracy** of the model is given by:
+
+$$\text{ACC}_i = \frac{1}{i}\sum_{j=1}^{i} R_{i,j}$$
+
+The ability to *transfer knowledge* between experiences can be measured using:
+
+- **Backward Transfer (BWT):** Learning new experiences can affect the performance on earlier experiences. A positiveBWT indicates stability, while a negative BWT indicates forgetting.
+$$\text{BWT} = \frac{1}{T-1}\sum_{i=1}^{T-1}(R_{T,i} - R_{i,i})$$
+- **Forward Transfer (FWT):** Learning new experiences can affect the performance on future experiences. A positive FWT indicates that learning experience $i-1$ outperforms the baseline model $\bar{b}_i$ on the next experience $i$.
+$$\text{FWT} = \frac{1}{T-1}\sum_{i=2}^{T}(R_{i-1,i} - \bar{b}_i)$$
