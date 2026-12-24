@@ -166,7 +166,7 @@ $$
 The eigenstates for $H$ are
 
 $$
-|v_\pm\rangle = \frac{1}{\sqrt{4 + 2 \sqrt 2}} \left( \left( 1 + \sqrt 2 \right) |0\rangle \pm |1\rangle \right)
+|v_\pm\rangle = \frac{1}{\sqrt{4 \pm 2 \sqrt 2}} \left( \left( 1 \pm \sqrt 2 \right) |0\rangle + |1\rangle \right)
 $$
 
 ::: {.collapsible title="Proof"}
@@ -454,7 +454,18 @@ If we used $|\{0, 1\}, +\rangle$, the phase kicked back would have been $+1$ (th
 :::
 
 ::: {.callout .callout-example title="Controlled phase"}
-_To be continued_
+In this example, we see how to kick back a phase which is not $\pm 1$, using the controlled phase gate $U = P(\phi)$ with eigenvalues $1$ and $e^{i\phi}$ for $|0\rangle$ and $|1\rangle$, respectively.
+
+::: {.callout .callout-note title="Remember}
+$P(\pi) = Z \qquad P(\pi/2) = S \qquad P(\pi/4) = S$
+:::
+
+We use $|+, 1\rangle$ as a starting state.
+
+$$
+C_{P(\phi)} |+, 1\rangle = \frac{1}{\sqrt 2} C_{P(\phi)} \left( |0, 1\rangle + |1, 1\rangle \right) = \frac{1}{\sqrt 2}\left( |0, 1\rangle + e^{i\phi}|1, 1\rangle \right) = \frac{1}{\sqrt 2}\left( |0\rangle + e^{i\phi}|1\rangle \right) \otimes |1\rangle
+$$
+
 :::
 
 ::: {.callout .callout-example title="Controlled Hadamard"}
@@ -474,12 +485,88 @@ $$
 |v_-\rangle = \frac{1}{\sqrt{4 - 2\sqrt 2}}\left(\left(1 - \sqrt 2\right)|0\rangle + |1\rangle \right)
 $$
 
-<!-- TODO: check whether the + is correct in the negative eigenvector, it does not check out -->
+As usual, we start with $|+, v_-\rangle$ as the starting state.
 
-<!-- TODO: continue -->
+$$
+C_H|+, v_-\rangle = \frac{1}{\sqrt 2} C_H\left( |0, v_-\rangle + |1, v_-\rangle \right) = \frac{1}{\sqrt 2}\left( |0, v_-\rangle - |1, v_-\rangle \right) = |-, v_-\rangle
+$$
 
-_To be continued_
+The same procedure we used in the controlled NOT example can then be used here to measure the kicked back phase.
 :::
+
+## Deutsch Algorithm
+
+The Deutsch Algorithm is one of the simplest algorithms demostrating exponential speedup w.r.t. conventional computers.
+
+We define $f : \{0, 1\}^n \to \{0, 1\}$.
+
+We say that a $f$ is **constant** if, regardless of the input, it always returns the same value, while we say that a function is **balanced** if, for half the elements in the domain it returns $0$ and, for the other half, it returns $1$.
+
+Deutsch Algorithm applies in contexts where $n = 1$. In such a case, we can have four possible functions $f$, described in the following table.
+
+| Definition       | Type     |
+| ---------------- | -------- |
+| $f(b) = 0$       | Constant |
+| $f(b) = 1$       | Constant |
+| $f(b) = b$       | Balanced |
+| $f(b) = \lnot b$ | Balanced |
+
+Deutsch Algorithm can discern between a constant or balanced function by querying it only once, whereas a conventional computer needs two queries.
+
+The idea behind Deutsch Algorithm is to exploit phase kickback to understand whether the output depends on the input (balanced function) or not (constant function).
+
+The function needs to be implemented into the quantum circuit as an **oracle** (a black box).
+
+Implementation of the $f$ function with $n=1$ is trivial. If needed, [this page](https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/deutsch-algorithm) describe the entirety of the theory behind Deutch Algorithm, with the implementations of $f$. Notice how all the balanced functions have a CNOT gate, while the constant ones do not: this is the key behind the exploitation of phase kickback.
+
+Let $U_f$ be the oracle implementing one of the $f$ functions. The implementation of Deutsch Algorithm is the following:
+
+![Credits: [IBM](https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/deutsch-algorithm)](./assets/Deutsch-circuit-states.svg)
+
+The first qubit (**data qubit**) is the qubit which will experience the phase kickback, while the second (**computation qubit**) is a "buffer" one, used to effectively compute the $f$ function.
+
+Let $|x\rangle$ be the data qubit, $|y\rangle$ be the computation qubit and $U_f$ be an oracle, then, the oracle opertion is defined as 
+
+$$
+U_f|x, y\rangle = |x, y \oplus f(x)\rangle
+$$
+
+where $\oplus$ is the addition modulo 2.
+
+$f$ is built assuming that the computation qubit starts at zero, even it this is not the case when it is plugged in into the circuit.
+
+Notice that the $f$ function is only used once, and it's output is never even read.
+
+The output of the data qubit of the circuit is $0$ if the function is constant and $1$ if the function is balanced.
+
+Given the examples above, the math behind the algorithm is trivial. Doing it yourself for a couple cases of $f$ can be really instructive.
+
+In the general form, let $U_f$ be an oracle and $|\pi_1\rangle = |+, -\rangle$, then, in general, we can write Deutsch Algorithm as
+
+$$
+\begin{align*}
+  |\pi_2\rangle &= U_f |+, -\rangle = \frac{1}{2} U_f (|00\rangle - |01\rangle + |10\rangle - |11\rangle) \\
+  &= \frac{1}{2} (|0, 0 \oplus f(0)\rangle - |0, 1 \oplus f(0)\rangle + |1, 0 \oplus f(1)\rangle - |1, 1 \oplus f(1)\rangle) \\
+  &= \frac{1}{2}(|0, f(0)\rangle - |0, \lnot f(0)\rangle + |1, f(1)\rangle - |1, \lnot f(1)\rangle) \\
+  &= \frac{1}{2} (|0\rangle \otimes (|f(0)\rangle - |\lnot f(0)\rangle) + |1\rangle \otimes (|f(1)\rangle - |\lnot f(1)\rangle)) \\
+  &\overset{(\dagger)}{=} \frac{1}{\sqrt 2} (|0, -\rangle \pm |1, -\rangle) \\
+  &= |\pm, -\rangle
+\end{align*}
+$$
+
+where thr $\pm$ in Equality $(\dagger)$ is $+$ if $f$ is constant and $-$ if balanced.
+
+Another way to write the previous is the following:
+
+$$
+|\pi_2\rangle = \frac{1}{\sqrt 2} \left( (-1)^{f(0)} |0, -\rangle + (-1)^{f(1)}|1, -\rangle \right)
+$$
+
+An extension of the Deutsch Algorithm is the Deutsch-Jozsa Algorithm, which generalise the first one to work with $n \gt 1$. The idea is similar: if we are guaranteed that $f$ is either constant or balanced, if we find some kickback on the data qubits, then the function is balanced (otherwise it is constant).
+
+While conventional processors need to query the oracle $2^{n-1} + 1$ times to understand whether it is for sure balanced or constant, a quantum computer needs to query it only once, hence the exponential speedup.
+
+Another related algorithm is the Bernstein-Vazirani algorithm, which can extract a binary string from an oracle that performs a binary dot product between the data qubits and the string, with a single query, while a conventional computer needs $n$, where $n$ is the number of inputs.
 
 # Limits of quantum information
 
