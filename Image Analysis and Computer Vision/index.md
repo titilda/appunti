@@ -1044,3 +1044,24 @@ This is invariant to linear illumination changes because gradients ignore additi
 **Histogram of Oriented Gradients (HOG)** divides the image into a dense grid of cells, computes a histogram of gradient orientations for each cell.
 
 To make the descriptor robust to illumination changes, HOG groups cells into blocks and normalizes the cell histograms within each block.
+
+### Feature Matching
+
+**Feature matching** is the process of finding correspondences between two sets of descriptors $X_1 \in \mathbb{R}^{N_1 \times d}$ and $X_2 \in \mathbb{R}^{N_2 \times d}$. The similarity between descriptors is typically measured using the Euclidean distance:
+
+$$\mathbf{x}_i^j = \arg\min_{\mathbf{x}_j \in X_1} |\mathbf{x}_i - \mathbf{x}_j|_2$$
+
+The search can be performed:
+
+- **Linear search**: taking a descriptor from $X_2$ and computing its distance to all descriptors in $X_1$ ($O(N_1)$).
+- **K-d trees**: a data structure that partitions the descriptor space into a binary tree, allowing for faster nearest-neighbor searches ($O(\log N_1)$).
+
+#### Lowe's Ratio Test
+
+To separate a good match from a bad one, Lowe proposed the **ratio test**. It takes the ratio of the distance to the closest match and the distance to the second-closest match. If this ratio is below a threshold $T$, the match is considered good; otherwise, it is discarded:
+
+$$\frac{|\mathbf{x}_i - \mathbf{x}_i^k|_2}{|\mathbf{x}_i - \mathbf{x}_i^j|_2} > T$$
+
+#### Geometric Verification
+
+The **geometric verification** step checks whether the matched keypoints are consistent with a geometric transformation (e.g., homography, fundamental matrix) between the two images.
