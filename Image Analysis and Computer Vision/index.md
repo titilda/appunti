@@ -949,3 +949,98 @@ The basic morphological operations are defined using a binary mask $U$ that defi
 - **Closing**: dilation followed by erosion; bridges narrow breaks and fills small holes.
 
 ![Erosion, dilation, opening, and closing with a 3x3 cross structuring element](assets/morphological-operations.drawio.svg)
+
+## Feature Detection and Matching
+
+**Geometric matching** is the process of finding corresponding 2D points across two images that are projections of the same 3D scene point. This is done by finding **features** in each image and matching them based on their appearance. The features are typically **keypoints** (distinctive points) and **descriptors** (vectors that summarize the local appearance around each keypoint).
+
+Features are extracted independently from each image. The standard pipeline is:
+
+1. **Keypoint detection**: Find distinctive points in each image that are invariant to geometric and photometric transformations (e.g., corners, blobs, edges).
+2. **Region definition & normalization**: define a local region around each keypoint, balancing discriminability and robustness. Than normalize the region.
+3. **Descriptor computation**: summarize the normalized region into a vector that describes that region.
+4. **Descriptor matching**: compare the descriptors of the two images to find corresponding points. Using a distance metric and a threshold to determine matches.
+
+### Keypoint Detection
+
+A good keypoint is:
+
+- **Distinctive**: it has a discriminative neighbor that allows it to be stands out from its surroundings and be matched across images.
+- **Stable**: it is robust to geometric and photometric transformations, such as translation, rotation, scale, illumination changes, and noise.
+
+The dissimilarity between a patch at $(r, c)$ and a shifted patch at $(r+x, c+y)$ is measured by the **Sum of Squared Differences (SSD)**:
+
+$$E_{x,y}(r, c) = \sum_{(u,v)\in U_{r,c}} w_{r,c}(u, v)\,[I(u, v) - I(u+x, v+y)]^2$$
+
+- **Flat region**: small $E_{x,y}$ in all directions.
+- **Edge**: small $E_{x,y}$ along the edge, large across it.
+- **Corner**: large $E_{x,y}$ in all directions.
+
+#### Moravec Corner Detector
+
+Moravec evaluates SSD over fixed discrete displacements $t = (x, y) \in \{(1,0), (0,1), (-1,0), (0,-1)\}$, and takes the minimum response $E_{min}(r, c) = \min_t E_t(r, c)$. That value is compared to a threshold $\Gamma$ to determine whether $(r, c)$ is a corner.
+
+Noisy responses are mitigated by Gaussian window weights $w_{r,c}$.
+
+This is **asinotropic** because it only considers a few discrete directions, and a rotation might lead into different responses.
+
+#### Harris-Stephens Corner Detector
+
+To handle arbitrary displacements $(x, y)$, expand $I(u+x, v+y)$ via first-order Taylor series:
+
+$$E_{x,y}(r, c) \approx [x, y]\, M_{r,c} \begin{bmatrix} x \\ y \end{bmatrix}, \qquad M_{r,c} = \begin{bmatrix} (I_x^2 \oplus w)(r, c) & (I_x I_y \oplus w)(r, c) \\ (I_x I_y \oplus w)(r, c) & (I_y^2 \oplus w)(r, c) \end{bmatrix}$$
+
+where:
+
+- $I_x, I_y$ are the image derivatives that can be precomputed,
+- $w$ is a Gaussian window that weights the SSD in the local neighborhood.
+
+A corner is a location where the minimum eigenvalue of $M_{r,c}$ is large ($SVD(M_{r,c})$). To avoid computing the SVD, Harris takes the local maxima of:
+
+$$CIM = \det(M) - k\,\operatorname{Tr}(M) = (I_x^2 I_y^2 - (I_x I_y)^2) - k(I_x^2 + I_y^2)$$
+
+where:
+
+- $k$ is a constant that balances the sensitivity to edges versus corners,
+- $J_x^2 = I_x^2 \oplus w$,
+- $J_y^2 = I_y^2 \oplus w$,
+- $J_{xy} = I_x I_y \oplus w$.
+
+This is **isotropic** because it considers all directions, but its not to similarities, affinities and intensity scaling.
+
+#### FAST
+
+**Features from Accellerated Segment Test (FAST)** inspects a circle of 16 pixels around candidate $I(r, c)$ and checks whether 12 contiguous pixels are brighter or darker than $I(r, c)$ by a threshold.
+
+A rapid rejection test checks pixels in the four cardinal directions and if at least 3 of them satisfy the condition, the algorithm proceeds to check the remaining pixels.
+
+#### SIFT Detector
+
+**Scale Invariant Feature Transform (SIFT)** detects keypoints that are invariant to translation, rotation, scale, and illumination changes:
+
+1. **Gaussian pyramid**: convolve $I$ with Gaussian kernels $G_\sigma$ to form $L(x, y, \sigma) = (G_\sigma \odot I)(x, y)$, and downsample each octave.
+
+2. **Difference-of-Gaussians (DoG)**: acts as a blob detector that approximates the scale-normalized Laplacian of Gaussian by subtracting adjacent blurred layers within each octave:
+  $$D(x, y, \sigma) = L(x, y, k\sigma) - L(x, y, \sigma) = ((G_{k\sigma} - G_\sigma) \odot I)(x, y)$$
+
+3. **Keypoint localization**: keypoints are found by searching for local extrema in the DoG scale space. Each point is compared to its 26 neighbors: 8 spatial neighbors in the same scale, 9 neighbors in the scale above, and 9 neighbors in the scale below. A point is considered a keypoint if it is either a maximum or minimum compared to all of these neighbors.
+
+4. **Refinement**: fit a 3D quadratic function in $(r, c, \sigma)$ and associate the extrema with the 3D-fitted location $(\hat{r}, \hat{c}, \hat{\sigma})$.
+
+5. **Low-contrast & edge removal**: discard extrema with low $|D(\hat{r}, \hat{c}, \hat{\sigma})|$ and suppress edge responses where the 2D Hessian $H = \begin{bmatrix} D_{xx} & D_{xy} \\ D_{xy} & D_{yy} \end{bmatrix}$ does not have two large eigenvalues.
+
+6. **Scale assignment**: assign a scale $\hat{\sigma}$ to each keypoint by finding the scale at which the DoG response is maximal.
+
+7. **Orientation assignment**: in a $16 \times 16$ neighbourhood of $(r, c)$, compute the gradient magnitude $m(r, c)$ and orientation $\theta(r, c)$, then build a 36-bin ($10^\circ$/bin) gradient orientation histogram weighted by gradient magnitude and a Gaussian weight to give more weight to the center. The highest peak sets the principal orientation $\hat{\theta}$ (and any peak within 80% creates an additional keypoint), refined by fitting a parabola to the 3 closest bins.
+
+##### SIFT Descriptor
+
+Descriptors are computed relative to each keypoint's assigned $(\hat{x}, \hat{y}, \hat{\sigma}, \hat{\theta})$. The $16 \times 16$ region is divided into a $4 \times 4$ grid of subregions, each holding an 8-bin gradient orientation histogram weighted by magnitude and distance from the center.
+
+This is invariant to linear illumination changes because gradients ignore additive shifts, but nonlinear illumination changes can still affect the descriptor. To mitigate this, the descriptor vector $v$ is normalized to unit length and its components are clipped at `0.2` before re-normalization.
+
+#### Histogram of Oriented Gradients (HOG)
+
+**Histogram of Oriented Gradients (HOG)** divides the image into a dense grid of cells, computes a histogram of gradient orientations for each cell.
+
+To make the descriptor robust to illumination changes, HOG groups cells into blocks and normalizes the cell histograms within each block.
