@@ -730,6 +730,8 @@ The Bayer pattern (RGGB) is a common CFA that samples green twice as often as re
 
 **Demosaicing** is the process of reconstructing a full-color image from the raw CFA data.
 
+![Bayer RGGB color filter array and demosaicing into three RGB planes](assets/bayer-pattern.drawio.svg)
+
 Simple per-channel interpolation (such as bilinear averaging over neighbors) is fast, but there are several artifacts that can arise:
 
 - **Zipper effect**: unnatural "on-off" intensity oscillations across pixels adjacent to edges.
@@ -773,6 +775,8 @@ $$G(r, c) = \begin{cases} 255 & \text{if } I(r, c) \ge \Gamma \\ 0 & \text{if } 
 
 - **Masking**: Similar to thresholding, but instead of producing a binary image, it retains the original intensity values for pixels above the threshold and sets others to zero:
 $$G(r, c) = \begin{cases} I(r, c) & \text{if } I(r, c) \ge \Gamma \\ 0 & \text{if } I(r, c) < \Gamma \end{cases}$$
+
+![Curves for negative, gamma correction, contrast stretching, thresholding, and masking](assets/intensity-transformations.drawio.svg)
 
 ### Histogram-Based Transformations
 
@@ -840,6 +844,8 @@ Any rectangular sum can be computed in constant time using as:
 
 $$\sum_{y_1 \le r \le y_2,\, x_1 \le c \le x_2} I(r, c) = S(x_2, y_2) - S(x_2, y_1) - S(x_1, y_2) + S(x_1, y_1)$$
 
+![Computing any rectangular sum in constant time using an integral image](assets/integral-image.drawio.svg)
+
 ### Convolution
 
 **Convolution** is a linear operation similar to correlation, but it flips the kernel before computing the dot product. It is defined as:
@@ -847,6 +853,8 @@ $$\sum_{y_1 \le r \le y_2,\, x_1 \le c \le x_2} I(r, c) = S(x_2, y_2) - S(x_2, y
 $$(I \oplus w)(r, c) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} w(u, v)\, I(r - u, c - v) = \sum_{u=-L}^{L} \sum_{v=-L}^{L} I(r + u, c + v)\, w(-u, -v)$$
 
 To work with the edges of the image, padding is often applied to the input image, adding a border of zeros or replicating the edge pixels. This allows the convolution to be computed for all pixels in the original image, but can introduce artifacts at the borders.
+
+![Comparison of correlation and convolution with a 180-degree flipped kernel](assets/convolution-vs-correlation.drawio.svg)
 
 Convolution can be used for smoothing ($\frac{1}{9}$ or $\frac{1}{25}$) or normalization (Gaussian) filters:
 
@@ -919,6 +927,8 @@ Designed for good detection, localization, and single-response edges, Canny's pi
     - If a pixel's gradient magnitude is below `Low`, it's discarded.
     - If a pixel's gradient magnitude is in the range `[Low, High]`, it's declared a `edge-pixel` only if it's directly connected to another `edge-pixel` or connected connected via pixels between `Low` and `High`.
 
+![Canny edge detector pipeline with non-maximum suppression and hysteresis thresholding](assets/canny-pipeline.drawio.svg)
+
 ### Non-Linear Filters
 
 **Non-linear filters** compute the output pixel value as a non-linear function of the input pixel values in a local neighborhood.
@@ -937,3 +947,5 @@ The basic morphological operations are defined using a binary mask $U$ that defi
 - **Dilation**: replaces each pixel with the neighbourhood maximum that expands boundaries and fills small holes.
 - **Opening**: erosion followed by dilation; smooths contours and removes small foreground connections.
 - **Closing**: dilation followed by erosion; bridges narrow breaks and fills small holes.
+
+![Erosion, dilation, opening, and closing with a 3x3 cross structuring element](assets/morphological-operations.drawio.svg)
