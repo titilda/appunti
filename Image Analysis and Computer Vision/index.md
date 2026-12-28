@@ -716,6 +716,37 @@ Given the images $u_i$ of $n$ points with known 3D coordinates $ X_i$ in the wor
 - if the camera is calibrated, $[R t] X_i = K^{-1} u_i$ (PnP problem)
 - if the camera is uncalibrated, $P X_i = u_i$ (DLT problem)
 
+## Multi-View Geometry
+
+Single-view projection converts 3D points to 2D image points, which discards depth, creating ambiguity in 3D space. Multiple viewpoints break this ambiguity because viewing rays from different camera centers intersect at the 3D scene point $X$.
+
+### Epipolar Geometry
+
+Given two cameras with centers $C$ and $C'$ and projection matrices $P$ and $P'$, the **epipolar geometry** describes the geometric relationship between the two views.
+
+Given the **Epipolar Plane** $\pi$ containing the 3D point $X$ and the two camera centers $C$ and $C'$, is it possible to define the following elements:
+
+- **Baseline**: the line connecting the two camera centers $C$ and $C'$.
+- **Epipoles ($e, e'$)**: intersections of the baseline with the image planes. They are equivalent of the vanishing point od the camera motion direction.
+- **Epipolar lines ($l, l'$)**: intersections of an epipolar plane with the image planes.
+
+#### Fundamental Matrix $F$
+
+For cameras $P = [M \mid m]$ and $P' = [M' \mid m']$, the **fundamental matrix** $F$ encodes the mapping from a point $x = PX$ in the first image to its epipolar line $l'$ in the second ($l' = F x$):
+
+$$F = [e']_\times M' M^{-1}$$
+
+where:
+
+- $[e']_\times$ is the **singular skew-symmetric matrix** representing the cross product with $e'$:
+  $$[e']_\times = \begin{bmatrix} 0 & -e'_z & e'_y \\ e'_z & 0 & -e'_x \\ -e'_y & e'_x & 0 \end{bmatrix}$$
+
+This matrix has rank 2 with 7 degrees of freedom with the following properties:
+
+- **Transpose**: if $F$ corresponds to $(P, P')$, then $F^T$ corresponds to $(P', P)$, and $l = F^T x'$.
+- **Null spaces**: epipoles satisfy $e'^T F = 0$ (left null space) and $F e = 0$ (right null space).
+- **Estimation**: $x_i'^T F x_i = 0$ is linear in the entries of $F$, solvable with 8 point pairs (linear), 7 point pairs (non-linear), or 8+ pairs (least-squares).
+
 ## Digital Images
 
 A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
