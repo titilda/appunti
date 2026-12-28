@@ -747,6 +747,40 @@ This matrix has rank 2 with 7 degrees of freedom with the following properties:
 - **Null spaces**: epipoles satisfy $e'^T F = 0$ (left null space) and $F e = 0$ (right null space).
 - **Estimation**: $x_i'^T F x_i = 0$ is linear in the entries of $F$, solvable with 8 point pairs (linear), 7 point pairs (non-linear), or 8+ pairs (least-squares).
 
+#### Special Cases
+
+When the camera performs a **pure translation**, the two epipoles coincide ($e = e' = K t$), and $F = [e']_\times$ has only **2 DoF**.
+
+Given a point $x = Z \begin{bmatrix} x \\ y \\ 1 \end{bmatrix} = Z x_{\text{cart}}$, the point on the second image is:
+
+$$x' = x_{\text{cart}} + \frac{K t}{Z}$$
+
+so image points move radially toward or away from $e$, with closer objects moving faster (parallax).
+
+When the two images are **coplanar** ($t_z = 0$), the disparity is inversely proportional to depth:
+
+$$\frac{u - u'}{f} = \frac{b}{Z}$$
+
+Assuming a constant velocity $v$, it's possible to estimate the **time to impact** $t_i$ of a point $X$ from its image coordinates $x, x'$, thanks to the equal cross ratio
+
+$$\frac{t_i - \Delta t}{t_i - 0} / \frac{\infty - \Delta t}{\infty - 0} = \frac{\infty - x'}{\infty - x} / \frac{x_\infty - x'}{x_\infty - x}$$
+
+from which we can derive:
+
+- $t_i = \Delta t \frac{x_\infty - x_\text{cart}}{x_\text{cart} - x'_\text{cart}}$
+- $Z = t_z \frac{x_\infty - x'_\text{cart}}{x'_\text{cart} - x_\text{cart}}$.
+
+### Projective Ambiguity
+
+For the **Projective Ambiguity Theorem**, a camera pair $(P_1, P_2)$ and $(P_1', P_2')$ have the same fundamental matrix $F_{12}$ if and only if there exists an invertible $4 \times 4$ matrix $H$ such that:
+$$P_1' = P_1 H^{-1}, \qquad P_2' = P_2 H^{-1}$$
+
+A set of images of a scene are compatible with any projective transformation $H$ of the scene, and the cameras are only determined up to a projective transformation.
+
+In **canonical form**, the first camera is fixed to $P_1 = [I \mid 0]$ and the second camera $P_2$ compatible with $F$ (where $e_2$ is the left null space of $F$) is:
+
+$$P_2 = [[e_2]_\times F + e_2 v^T \,|\, \lambda e_2]$$
+
 ## Digital Images
 
 A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
