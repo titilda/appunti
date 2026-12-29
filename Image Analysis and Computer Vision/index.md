@@ -732,7 +732,7 @@ Given the **Epipolar Plane** $\pi$ containing the 3D point $X$ and the two camer
 
 #### Fundamental Matrix $F$
 
-For cameras $P = [M \mid m]$ and $P' = [M' \mid m']$, the **fundamental matrix** $F$ encodes the mapping from a point $x = PX$ in the first image to its epipolar line $l'$ in the second ($l' = F x$):
+For cameras $P = [M | m]$ and $P' = [M' | m']$, the **fundamental matrix** $F$ encodes the mapping from a point $x = PX$ in the first image to its epipolar line $l'$ in the second ($l' = F x$):
 
 $$F = [e']_\times M' M^{-1}$$
 
@@ -777,9 +777,40 @@ $$P_1' = P_1 H^{-1}, \qquad P_2' = P_2 H^{-1}$$
 
 A set of images of a scene are compatible with any projective transformation $H$ of the scene, and the cameras are only determined up to a projective transformation.
 
-In **canonical form**, the first camera is fixed to $P_1 = [I \mid 0]$ and the second camera $P_2$ compatible with $F$ (where $e_2$ is the left null space of $F$) is:
+In **canonical form**, the first camera is fixed to $P_1 = [I | 0]$ and the second camera $P_2$ compatible with $F$ (where $e_2$ is the left null space of $F$) is:
 
 $$P_2 = [[e_2]_\times F + e_2 v^T \,|\, \lambda e_2]$$
+
+## 3D Reconstruction
+
+Given two images of a scene and the correspondences between points in the two images $\{x_1^i, x_2^i\}$, it is possible to triangulate the points into a 3D points $X_i'$ by intersecting the viewing rays from the two cameras. However, this reconstruction is only determined up to a projective transformation $H$. The goal of 3D reconstruction is to design a rectifying transformation $H_R$ so that the reconstructed points $X_i'' = H_R X_i'$ match the true scene $X_i$ up to a similarity.
+
+The **Projective Reconstruction Theorem** guarantees that if correspondences uniquely determine the fundamental matrix $F_{12}$, any two reconstructions from those correspondences alone are projectively equivalent ($P_k' = P_k H^{-1}$, $X_i' = H X_i$), except for points lying on the baseline.
+
+### Calibrated Reconstruction
+
+When intrinsic matrices $K_1, K_2$ are known, it's possible to normalize image coordinates via $x_k = K_k \hat{x}_k$ to obtain normalized coordinates $\hat{x}_k = [R_{k} | t_{k}] X$.
+
+In this way, the cameras are expressed in **canonical form** and the world frame is placed at camera 1:
+
+- $\hat{x}_1 = [I | 0] X$
+- $\hat{x}_2 = [R | t] X$
+
+#### Essential Matrix
+
+The **essential matrix** is the calibrated analogue of $F$:
+
+$$E_{12} = K_2^T F_{12} K_1 = [t]_\times R$$
+
+From which the epipolar constraint is $\hat{x}_2^T E_{12} \hat{x}_1 = 0$.
+
+Performing the SVD of $E_{12}$ gives $E_{12} = \pm U \operatorname{diag}(1, 1, 0) V^T$, from which we can recover the possible rotations $R$:
+
+$$R_+ = U W^T V^T, \qquad R_- = U W V^T, \qquad W = \begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
+
+Then the translation $t$ can be recovered from the skew-symmetric matrix $[t]_\times = \pm E_{12} R^T$.
+
+This gives 4 possible camera configurations $(R, t)$, but only one of them places the triangulated points in front of both cameras (cheirality disambiguation).
 
 ## Digital Images
 
