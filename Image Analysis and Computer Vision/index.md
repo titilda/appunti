@@ -870,6 +870,41 @@ It's possible to refine the reconstruction by enforcing minimizing the projectio
 
 $$\arg\min_{P_k, X_i} \sum_{k=1}^{m} \sum_{i=1}^{n} D\!\big(x_{ki}, P_k(X_i)\big)^2$$
 
+## Model Fitting to Noisy Image Data
+
+We want to fit a parametric model $m = [m_1, \dots, m_h]$ (e.g., line $l$, conic $C$, homography $H$, fundamental matrix $F$) to a dataset $X = \{x_1, \dots, x_N\}$. The datum in the dataset can be of three types based on the algebraic error $f(m, x_i)$:
+
+- **Ideal inlier**: $f(m, x_i) = 0$.
+- **Noisy inlier**: the data point $x_i$ is part of the model but has been corrupted by noise; $|f(m, x_i)| < \epsilon$.
+- **Outlier**: the data point $x_i$ is not part of the model; $|f(m, x_i)| \gg 0$.
+
+### Fitting Without Outliers
+
+When no outliers are present, it's possible to find the model that best fits the data by minimizing an an $L^k$ objective:
+
+$$\arg\min_m J = \frac{1}{N} \sum_{i=1}^{N} |f(m, x_i)|^k$$
+
+In the scalar case $f(m, x_i) = m - x_i$:
+
+- **$k = 1$ (Least Sum of Modules)**: yields the **median** ($\#\{x_i > m\} = \#\{x_i < m\}$); robust to $< 50\%$ outliers.
+- **$k = 2$ (Least Squares)**: yields the **mean** $m = \frac{1}{N}\sum_{i=1}^N x_i$.
+- **$k = \infty$ (Min-Max)**: minimizes $\max_i |f(m, x_i)|$.
+
+### Robust Estimation
+
+To prevent outliers from dominating the objective, a robust loss function $\rho(r_i)$ should behave roughly quadratically near $r_i = 0$ (for inliers) and flatten out for large $|r_i|$ (so $\rho'(r_i) \approx 0$ for outliers). These loss functions are called **M-estimators** and include: Bisquare, Huber, Cauchy, and square.
+
+#### Iteratively Reweighted Least Squares (IRLS)
+
+The solution is found by set to zero the derivative of the objective function. To simplify computation is possible to associate a weight $w(r_i)$ to each $\rho(r_i)$ such that $\rho'(r_i) = r_i \cdot w(r_i)$:
+
+$$\sum_i \frac{\partial}{\partial \theta_j} \rho(r_i) = \sum_i r_i \, w(r_i) \frac{\partial r_i}{\partial \theta_j} = 0$$
+
+**Iterative Reweighted Least Squares (IRLS)** solves this equation iteratively:
+
+1. Fix the weights $w(r_i^{(k-1)})$ using the residuals from the previous iteration.
+2. Solve the weighted least-squares problem $\hat{\theta}^{(k)} = \arg\min_\theta \sum_i w(r_i^{(k-1)})\, r_i(\theta)^2$.
+
 ## Digital Images
 
 A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
