@@ -812,6 +812,64 @@ Then the translation $t$ can be recovered from the skew-symmetric matrix $[t]_\t
 
 This gives 4 possible camera configurations $(R, t)$, but only one of them places the triangulated points in front of both cameras (cheirality disambiguation).
 
+### Uncalibrated Reconstruction
+
+In case of uncalibrated cameras, we can only recover the scene up to a projective transformation.
+
+First it need to perform the **projective reconstruction**:
+
+1. Estimate the fundamental matrix $F_{12}$ from point correspondences via $x_2^{iT} F_{12} x_1^i = 0$,
+2. Pick canonical cameras $P_1^0 = [I | 0]$ and $P_2^0 = [[e_2]_\times F_{12} + e_2 v^T | \lambda e_2]$,
+3. Triangulate viewing rays to obtain $X_i'$.
+
+Than it is possible to upgrade the reconstruction to affine or metric using additional information:
+
+#### Direct Reconstruction
+
+The **direct reconstruction** approach directly converts the projective reconstruction into a metric one by using the control points $X_{Ei}$ with known 3D coordinates of some points in the scene.
+
+$$X_{Ei} = H X_i \quad x_i = P H^{-1} X_{Ei}$$
+
+#### Stratified Reconstruction
+
+**Stratified reconstruction** is a step-by-step approach to upgrade the reconstruction from projective to affine to metric.
+
+##### Affine Reconstruction
+
+The first step is to perform a projective reconstruction $H_\text{AR}$ that  maps the plane at infinity $\pi_\infty = (0, 0, 0, 1)^T$ onto itself.
+
+Given the transformed plane $\pi'_\infty = (A, B, C, D)^T$ (can be computed from the vanishing points of 3 orthogonal directions), the projective transformation is:
+
+$$H_{AR} = \begin{bmatrix} I & 0 \\ {\pi'_\infty}^T \end{bmatrix}$$
+
+Another way is to compute $H_\infty = M_2 M_1^{-1}$ from 3 pairs of corresponding vanishing points $v_{1j} \leftrightarrow v_{2j}$ and the epipole pairs $e_1 \leftrightarrow e_2$, and set affine cameras directly to $P_1^A = [I | 0]$ and $P_2^A = [H_\infty | e_2]$.
+
+##### Metric Reconstruction
+
+Given the image of the absolute conic $\omega_i = (K_i K_i^T)^{-1}$ for the camera $P_i = [M_i | m_i]$, we can perform an affine reconstruction $H_\text{MR}$ that maps the absolute conic $\Omega_\infty$ onto itself. With the Cholesky factorization $A A^T = (M_i^T \omega_i M_i)^{-1}$ we can compute the affine transformation:
+
+$$H_{MR} = \begin{bmatrix} A^{-1} & 0 \\ 0 & 1 \end{bmatrix}$$
+
+This maps the camera $P_i$ to $P_i' = [M_i A | m_i]$, the 3D points $X$ to $X' = H X$, and the image of the absolute conic $\omega_i$ to $\omega_i' = H_\infty^{-T} \omega_i H_\infty^{-1}$.
+
+For the special case $P_1 = [I | 0]$ with known $K$, this simplifies to $H = \operatorname{diag}(K^{-1}, 1)$.
+
+### Self-Calibration
+
+**Self-calibration** is the process of upgrading a projective reconstruction to a metric one without using calibration objects, by enforcing constraints on intrinsic parameters across multiple views.
+
+Given a set of cameras $P_i = [M_i | m_i]$ with $P_1 = [I | 0]$ and unknown intrinsic parameters $K_i$, and the projective transformation $H$ that maps the projective reconstruction to a metric one, we can write $P_i' = P_i H^{-1} = [M_i H^{-1} | m_i]$ and $M_i H^{-1} = K_i R_i$.
+
+From this, we can compute the image of the absolute conic $\omega_i = (K_i K_i^T)^{-1}$ :
+
+$$\omega_i^* = \underbrace{(A_i - a_i p^T)}_{H_{\infty i}}\,\omega_1^*\, \underbrace{(A_i - a_i p^T)}_{H_{\infty i}}^T = \begin{bmatrix} f_x^2 + s^2 + u_o^2 & s f_y + u_o v_o & u_0 \\ s f_y + u_o v_o & f_y^2 + v_o^2 & v_0 \\ u_0 & v_0 & 1 \end{bmatrix}$$
+
+with 8 unknowns (3 for $p$ and 5 for $\omega_1^*$).
+
+It's possible to refine the reconstruction by enforcing minimizing the projection error across multiple views:
+
+$$\arg\min_{P_k, X_i} \sum_{k=1}^{m} \sum_{i=1}^{n} D\!\big(x_{ki}, P_k(X_i)\big)^2$$
+
 ## Digital Images
 
 A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
