@@ -905,6 +905,39 @@ $$\sum_i \frac{\partial}{\partial \theta_j} \rho(r_i) = \sum_i r_i \, w(r_i) \fr
 1. Fix the weights $w(r_i^{(k-1)})$ using the residuals from the previous iteration.
 2. Solve the weighted least-squares problem $\hat{\theta}^{(k)} = \arg\min_\theta \sum_i w(r_i^{(k-1)})\, r_i(\theta)^2$.
 
+### Voting Approaches
+
+To remove the influence of outliers, we can use **voting approaches**. Different models $m$ are selected and all the data points $x_i$ vote for the model that best fits them. The model with the most votes is selected as the best fit.
+
+#### Hough Transform (HT)
+
+In the **Hough Transform**, the models that the datum $x_i$ is compatible with are represented as $HT(x_i) = \{m \in \mathbb{R}^k : f(m, x_i) = 0\}$ and the votes for each model are given by $V_X(m) = \#\{x_i \in X : f(m, x_i) = 0\}$.
+
+Hough transform has two representation:
+
+- **Model space**: each point in the model space represents a line in the data space, that represents the set of data points compatible with the model.
+- **Data space**: each point in the data space represents a curve in the model space ($X_i \cos \theta + Y_i \sin \theta - \rho = 0$) that represents the set of models compatible with the data point.
+
+Given multiple data points, the curves in the model space intersect at the true model parameters.
+
+In case of noisy data, the curves do not intersect at a single point, but they cluster around the true model parameters. The Hough transform can be implemented by discretizing the model space into cells and counting the number of curves that pass through each cell. The cell with the highest count corresponds to the best-fitting model.
+
+This approach requires a complexity proportional to the number of cells in the model space, $O(M^K)$, where $M$ is the number of cells per dimension and $K$ is the number of model parameters.
+
+#### Random Sample Consensus (RANSAC)
+
+Unlike HT (where each point votes for all compatible models), RANSAC selects a random subset of the data points and fits a model to that subset.
+
+The model is then evaluated against the entire dataset, and the number of inliers is counted (**Consensus Set**, $\{x_i \in X : |f(m, x_i)| < \epsilon\}$). The process is repeated multiple times, and the model with the highest number of inliers is selected as the best fit.
+
+Then, the model is refined by fitting it to all the inliers in its consensus set.
+
+To work properly, RANSAC needst to select a subset that contains only inliers. To have a probability $1 - \epsilon$ of selecting at least one all-inlier subset, we need repeat the process $n$ times, where $n$ is given by the formula:
+
+$$(1 - r^s)^n < \epsilon$$
+
+where $r$ is the estimated inlier fraction and $s$ is the size of the random sample.
+
 ## Digital Images
 
 A digital RGB image is represented as a 3D numerical array $I \in \mathbb{R}^{R \times C \times 3}$, where $R$ and $C$ are spatial dimensions (rows and columns) and the third axis holds the color channels (red, green, blue). In practice, images are often stored in 8-bit unsigned integer format (`uint8`), where each channel is quantized to the range $[0, 255]$.
